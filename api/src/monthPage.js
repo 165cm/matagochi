@@ -44,7 +44,9 @@ export function cleanMonthPage(body) {
         if (img.length > MONTH_PAGE_MAX_IMAGE) throw new ApiError(413, "image_too_large", "絵の容量が上限を超えています。");
         total += img.length;
       } else if (!ASSET.test(img) || img.includes("..")) img = "";
-      return { title: text(it?.title, 60) || "わが家の一皿", url: link(it?.url), author: text(it?.author, 40), img, ratings: ratingsOf(it?.ratings) };
+      // thumb：YouTube の動画の ID（11文字）。ページはそのサムネイルを先に出し、読めない時は img（2026-12-10 のユーザーの判断）
+      const thumb = typeof it?.thumb === "string" && /^[\w-]{11}$/.test(it.thumb) ? it.thumb : "";
+      return { title: text(it?.title, 60) || "わが家の一皿", url: link(it?.url), author: text(it?.author, 40), img, thumb, ratings: ratingsOf(it?.ratings) };
     });
     if (items.length) days.push({ date, items });
   }

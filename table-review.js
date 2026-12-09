@@ -326,10 +326,15 @@ async function smallImage(src) {
   const out = c.toDataURL("image/webp", 0.8);
   return out.startsWith("data:image/webp") ? out : c.toDataURL("image/jpeg", 0.8);
 }
-async function pageImage(e, recipe, photos) {
-  const data = (photos && isDataPhoto(e.photo) && e.photo) || illustCache()[e.id]?.url || "";
-  if (data) { try { return await smallImage(data); } catch {} }
-  return TableReview.sharedIllust(recipe) || appArt(recipe);
+// 絵の順（2026-12-10 のユーザーの判断）：①「写真ものせる」を選んだ時は自分の写真 ②動画のサムネイル（ページが動画の ID から出す）③色鉛筆 ④アプリの絵
+// 画像（canvas）には外の画像を描かないので、ここでは動画の ID だけを送る
+async function pageArt(e, recipe, photos) {
+  if (photos && isDataPhoto(e.photo)) { try { return { img: await smallImage(e.photo), thumb: "" }; } catch {} }
+  const id = typeof youtubeVideoId === "function" ? youtubeVideoId(recipe?.videoUrl || "") : "";
+  const thumb = /^[\w-]{11}$/.test(id) ? id : "";
+  const data = illustCache()[e.id]?.url || "";
+  if (data) { try { return { img: await smallImage(data), thumb }; } catch {} }
+  return { img: TableReview.sharedIllust(recipe) || appArt(recipe), thumb };
 }
 async function makeReviewPage() {
   if (!reviewView || reviewView.busy) return;
@@ -339,7 +344,7 @@ async function makeReviewPage() {
   try {
     const days = TableReview.pageDays(TableReview.calendarDays(period, state.evaluations), reviewRecipeOf);
     const body = { month, title: period.title, days: [] };
-    for (const d of days) body.days.push({ date: d.date, items: await Promise.all(d.items.map(async (it) => ({ title: it.title, url: it.url, author: it.author, ratings: pageRatings(it.recipe), img: await pageImage(it.record, it.recipe, photos) }))) });
+    for (const d of days) body.days.push({ date: d.date, items: await Promise.all(d.items.map(async (it) => ({ title: it.title, url: it.url, author: it.author, ratings: pageRatings(it.recipe), ...(await pageArt(it.record, it.recipe, photos)) }))) });
     const res = await fetch(`${API_BASE_URL}/api/month-page`, { method: "POST", headers: { "Content-Type": "application/json", ...ticketHeaders() }, body: JSON.stringify(body) });
     const out = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(out?.error?.message || "ページを作れませんでした。");

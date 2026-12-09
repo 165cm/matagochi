@@ -151,7 +151,9 @@ test("the month page is a separate, unindexed page that only shows safe links an
   assert.doesNotMatch(js, /わが家のレシピ/, "no filler label when there is no video");
   assert.match(js, /mp-item is-link", href: url, target: "_blank"/, "the whole row opens the video");
   assert.match(js, /href: video, target: "_blank"/, "a calendar cell opens the video");
+  assert.match(js, /i\.ytimg\.com\/vi\/\$\{it\.thumb\}\/mqdefault\.jpg/, "the page shows the video thumbnail first (2026-12-10 user decision)");
   const src = fs.readFileSync(path.join(__dirname, "..", "table-review.js"), "utf8");
   assert.match(src, /pagePhotos: false/, "photos only when chosen");
   assert.doesNotMatch(src, /listText/, "no long list text is sent");
+  assert.match(src, /if \(photos && isDataPhoto\(e\.photo\)\)/, "your own photo wins only when you chose to include photos");
 });
