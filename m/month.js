@@ -7,6 +7,15 @@
   const el = (tag, attrs = {}, kids = []) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === "text") n.textContent = v; else if (k === "class") n.className = v; else n.setAttribute(k, v); } for (const c of kids) if (c) n.append(c); return n; };
   const pad = (n) => String(n).padStart(2, "0");
   const imgSrc = (v) => { const s = String(v || ""); if (/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s)) return s; if (/^assets\/[\w./-]+\.(webp|png|jpe?g)$/.test(s) && !s.includes("..")) return `../${s}`; return "../assets/dishes/fallback-okazu.webp"; };
+  // 動画のサムネイル（16:9・黒い帯なし）を先に。読めない時（動画が消えた等）は、アプリの絵に替える
+  const art = (it) => {
+    const fallback = imgSrc(it.img);
+    if (!/^[\w-]{11}$/.test(String(it.thumb || ""))) return el("img", { src: fallback, alt: "", loading: "lazy" });
+    const im = el("img", { src: `https://i.ytimg.com/vi/${it.thumb}/mqdefault.jpg`, alt: "", loading: "lazy", referrerpolicy: "no-referrer" });
+    im.addEventListener("error", () => { if (im.src !== new URL(fallback, location.href).href) im.src = fallback; }, { once: true });
+    im.addEventListener("load", () => { if (im.naturalWidth <= 120) im.src = fallback; }, { once: true }); // 消えた動画は 120px の灰色の画像が返る
+    return im;
+  };
   const safeUrl = (v) => (/^https?:\/\/[^\s"'<>]+$/i.test(String(v || "")) ? String(v) : "");
   const CYCLE = { tomorrow: "😍 明日でも", weekly: "😋 毎週", twice_month: "🙂 月2回", monthly: "🙂 月1回", pause: "😌 しばらくいい", never: "🙅 もう作らない" };
   // 家族の評価：同じ種類は「×2」にまとめる（名前は出さない）
@@ -41,7 +50,7 @@
       const link = video ? { href: video, target: "_blank", rel: "noopener noreferrer" } : { href: `#${anchorOf(it)}` };
       cal.append(el("a", { class: "mp-cell has", role: "listitem", ...link, "aria-label": `${md(c.date)} ${items.map((x) => x.title).join("・")}${video ? "（動画を開く）" : ""}` }, [
         el("span", { class: "mp-day", text: String(c.day) }),
-        el("img", { src: imgSrc(it.img), alt: "", loading: "lazy" }),
+        art(it),
         el("span", { class: "mp-name", text: it.title }),
         items.length > 1 ? el("span", { class: "mp-more", text: `ほか${items.length - 1}品` }) : null,
       ]));
@@ -51,7 +60,7 @@
       const url = safeUrl(r.url);
       const rates = ratingChips(r.ratings);
       const kids = [
-        el("img", { src: imgSrc(r.img), alt: "", loading: "lazy" }),
+        art(r),
         el("div", {}, [el("b", { text: r.title }), el("small", { text: `${r.days.map(md).join("・")}${r.author ? `／${r.author}` : ""}` }), rates.length ? el("div", { class: "mp-rates", "aria-label": "家族の評価" }, rates) : null]),
         url ? el("span", { class: "mp-video", "aria-hidden": "true", text: "▶ 動画" }) : null,
       ];

@@ -9,8 +9,8 @@ const { createApp } = await import('../src/server.js');
 const body = (extra = {}) => ({
   month: '2026-11', title: '11月のわたしの食卓',
   days: [
-    { date: '2026-11-20', items: [{ title: '肉じゃが', url: 'https://example.com/v/a', author: '料理家A', img: 'assets/illust/starter-51.webp', ratings: ['weekly', 'bad', 'tomorrow'], memo: 'ひみつ', family: ['なまえ'] }] },
-    { date: '2026-11-02', items: [{ title: '親子丼', url: 'javascript:alert(1)', img: 'data:image/webp;base64,AAAA' }, { title: '<b>x</b>', img: 'https://evil.example/x.png' }] },
+    { date: '2026-11-20', items: [{ title: '肉じゃが', url: 'https://example.com/v/a', author: '料理家A', img: 'assets/illust/starter-51.webp', ratings: ['weekly', 'bad', 'tomorrow'], thumb: 'abcDEF12345', memo: 'ひみつ', family: ['なまえ'] }] },
+    { date: '2026-11-02', items: [{ title: '親子丼', url: 'javascript:alert(1)', img: 'data:image/webp;base64,AAAA' }, { title: '<b>x</b>', img: 'https://evil.example/x.png', thumb: 'x/../evil' }] },
   ],
   ...extra,
 });
@@ -19,9 +19,10 @@ test('month page: cleaned to a fixed shape; unknown fields, bad links and outsid
   const page = cleanMonthPage(body({ household: 'leak' }));
   assert.deepEqual(Object.keys(page), ['month', 'title', 'days']);
   assert.deepEqual(page.days.map((d) => d.date), ['2026-11-02', '2026-11-20'], 'in date order');
-  assert.deepEqual(page.days[1].items[0], { title: '肉じゃが', url: 'https://example.com/v/a', author: '料理家A', img: 'assets/illust/starter-51.webp', ratings: ['tomorrow', 'weekly'] }, 'family ratings without names, best first');
+  assert.deepEqual(page.days[1].items[0], { title: '肉じゃが', url: 'https://example.com/v/a', author: '料理家A', img: 'assets/illust/starter-51.webp', thumb: 'abcDEF12345', ratings: ['tomorrow', 'weekly'] }, 'family ratings without names, best first');
   assert.equal(page.days[0].items[0].url, '', 'only http(s) links');
   assert.equal(page.days[0].items[1].img, '', 'no outside images');
+  assert.equal(page.days[0].items[1].thumb, '', 'only an 11-letter video id');
   assert.throws(() => cleanMonthPage(body({ month: '2026-13' })), { code: 'invalid_month' });
   assert.throws(() => cleanMonthPage({ month: '2026-11', days: [{ date: '2026-12-01', items: [{ title: 'x' }] }] }), { code: 'invalid_days' });
   assert.throws(() => cleanMonthPage({ month: '2026-11', days: [] }), { code: 'invalid_days' });
