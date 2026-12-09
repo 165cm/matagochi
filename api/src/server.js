@@ -38,6 +38,7 @@ import { fetchTikTokOEmbed } from "./tiktok.js";
 import { canonicalYouTubeUrl, extractYouTubePlaylistId, extractYouTubeVideoId, fetchYouTubePlaylist, fetchYouTubeSnippet, searchYouTubeRecipes, searchYouTubeChannels, fetchChannelUploads, fetchChannelIcons, fetchChannelStats, resolveYouTubeChannel, fetchYouTubeStatuses } from "./youtube.js";
 import { createHousekeeping } from "./housekeeping.js";
 import { createIllustDesk, ILLUST_YEN_PER_MONTH, ILLUST_YEN_PER_IMAGE } from "./illust.js";
+import { createMonthPages } from "./monthPage.js";
 
 // 管理画面の一覧で、保存場所から同時に読む数（1件ずつだと数百件で数十秒かかるため。2026-11-03）。
 const ADMIN_READ_CONCURRENCY = 20;
@@ -92,6 +93,7 @@ export function createApp(env = process.env, deps = {}) {
   const housekeeping = createHousekeeping(recipeStore, { catalog, now: deps.now || Date.now });
   const popularBook = createPopularBook(recipeStore, { catalog, now: deps.now || Date.now, optedOut: () => creatorDesk.optedOut(), isTrend: (videoId) => trendBook.has(videoId), dishBook });
   // わたしの食卓レビューの色鉛筆イラスト（APP_MAP §82）。月の円の上限は取り込みの AI とは別（ILLUST_YEN_PER_MONTH・既定1,500円）。
+  const monthPages = createMonthPages(recipeStore, { now: deps.now || Date.now });
   const illustDesk = createIllustDesk(recipeStore, { draw: deps.drawIllust || ((image, prompt) => drawIllust(image, prompt, env)), now: deps.now || Date.now,
     yenPerMonth: Number(env.ILLUST_YEN_PER_MONTH) >= 0 && env.ILLUST_YEN_PER_MONTH !== undefined && env.ILLUST_YEN_PER_MONTH !== "" ? Number(env.ILLUST_YEN_PER_MONTH) : ILLUST_YEN_PER_MONTH,
     yenPerImage: Number(env.ILLUST_YEN_PER_IMAGE) > 0 ? Number(env.ILLUST_YEN_PER_IMAGE) : ILLUST_YEN_PER_IMAGE });
@@ -128,7 +130,7 @@ export function createApp(env = process.env, deps = {}) {
   const candidateJson = express.json({ limit: "512kb" });
   app.use((req, res, next) => {
     // 管理の候補づくりは、貼り付けた字幕（30分の動画で数十KB）を受け取るので広げる。
-    const parser = /^\/api\/admin\/recipes\/[\w-]{11}\/candidate$/.test(req.path) ? candidateJson : req.path === "/api/weekly/menu" ? menuJson : ["/api/import/images", "/api/skill/photo", "/api/illust"].includes(req.path) ? imageJson : req.path.startsWith("/api/sync/") ? syncJson : defaultJson;
+    const parser = /^\/api\/admin\/recipes\/[\w-]{11}\/candidate$/.test(req.path) ? candidateJson : req.path === "/api/weekly/menu" ? menuJson : ["/api/import/images", "/api/skill/photo", "/api/illust", "/api/month-page"].includes(req.path) ? imageJson : req.path.startsWith("/api/sync/") ? syncJson : defaultJson;
     parser(req, res, next);
   });
 
@@ -198,6 +200,19 @@ export function createApp(env = process.env, deps = {}) {
       return illustDesk.draw(req.body || {}, household, { unlimited });
     })());
   });
+  // 📅 月の食卓の専用ページ（APP_MAP §82）。作る・消すのは登録した家庭だけ。見るのはだれでも（URL を知っている人）
+  app.post("/api/month-page", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const household = householdOf(req);
+    send(res, (async () => {
+      if (!tickets) throw new ApiError(503, "catalog_not_configured", "保存先が未設定です。");
+      if (!household) throw new ApiError(400, "household_required", "家庭の識別子がありません。");
+      await tickets.get(household, { create: false });
+      return monthPages.publish(req.body || {}, household);
+    })());
+  });
+  app.get("/api/month-page/:id", (req, res) => { res.setHeader("Cache-Control", "public, max-age=60"); res.setHeader("X-Robots-Tag", "noindex"); send(res, monthPages.read(req.params.id)); });
+  app.post("/api/month-page/stop", (req, res) => { res.setHeader("Cache-Control", "no-store"); send(res, monthPages.remove(req.body?.month, householdOf(req))); });
   app.post("/api/skill/photo", (req, res) => { res.setHeader("Cache-Control", "no-store"); send(res, skillJudge.judge(req.body || {}, householdOf(req))); });
   // 通知：鍵・登録（この先のお知らせも一緒に）・解除・テスト・定期実行（GitHub Actions が15分ごとに呼ぶ）
   app.get("/api/push/key", (req, res) => { res.setHeader("Cache-Control", "public, max-age=3600"); send(res, pushDesk.publicKey()); });

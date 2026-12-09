@@ -117,16 +117,41 @@ test("month calendar: past months up to the last day, Sunday first, later days m
   assert.equal(TR.calendarDays(TR.monthPeriod("2026-12-09"), []).slice(0, 2).join(), ",", "12/1/2026 is a Tuesday: two blanks");
 });
 
-test("recipe list text: one line per recipe in the order first made, dates, video link (http only), no names or memos", () => {
+test("recipe list: one row per recipe in the order first made, dates, video link (http only)", () => {
   const rs = {
     a: { id: "a", title: "肉じゃが", author: "料理家A", videoUrl: "https://example.com/v/a", ingredients: [] },
     b: { id: "b", title: "納豆パスタ", videoUrl: "javascript:alert(1)", ingredients: [] },
   };
   const period = TR.monthPeriod("2026-12-09", 1);
   const s = TR.summarize({ evaluations: [ev("1", "a", "2026-11-20", { memo: "ひみつ" }), ev("2", "b", "2026-11-05"), ev("3", "a", "2026-11-02")], period, recipeOf: (e) => rs[e.recipeId] });
-  const list = TR.recipeList(s);
-  assert.deepEqual(list.map((r) => [r.title, r.days.join(), r.url]), [["肉じゃが", "2026-11-02,2026-11-20", "https://example.com/v/a"], ["納豆パスタ", "2026-11-05", ""]]);
-  const text = TR.listText(period, s, "https://x/lp/?from=review");
-  assert.equal(text, "11月のわたしの食卓 🍳\n作ったレシピ 2品\n\n・肉じゃが（11/2・11/20）／料理家A\nhttps://example.com/v/a\n\n・納豆パスタ（11/5）\n\n#リピごち\nhttps://x/lp/?from=review");
-  assert.doesNotMatch(text, /ひみつ|javascript/);
+  assert.deepEqual(TR.recipeList(s).map((r) => [r.title, r.days.join(), r.url, r.author]), [["肉じゃが", "2026-11-02,2026-11-20", "https://example.com/v/a", "料理家A"], ["納豆パスタ", "2026-11-05", "", ""]]);
+});
+
+test("calendar weeks: rows without any cooking are cut (2026-12-10 user request); page days carry no memo or names", () => {
+  const period = TR.monthPeriod("2026-12-09", 1); // 2026-11: 11/1 is a Sunday, 5 rows
+  const cells = TR.calendarDays(period, [ev("1", "a", "2026-11-03"), ev("2", "a", "2026-11-03", { memo: "ひみつ" }), ev("3", "b", "2026-11-03"), ev("4", "c", "2026-11-28")]);
+  const weeks = TR.calendarWeeks(cells);
+  assert.equal(weeks.length, 2, "only the 1st and 4th weeks");
+  assert.deepEqual(weeks.map((w) => w.length), [7, 7]);
+  assert.deepEqual([weeks[0][2].day, weeks[1][6].day], [3, 28]);
+  const lastRow = TR.calendarWeeks(TR.calendarDays(period, [ev("5", "c", "2026-11-30")]));
+  assert.deepEqual(lastRow[0].map((c) => c && c.day), [29, 30, null, null, null, null, null], "the last row is filled with blanks");
+  const days = TR.pageDays(cells, (e) => ({ ...recipes[e.recipeId], videoUrl: e.recipeId === "a" ? "https://example.com/a" : "" }));
+  assert.deepEqual(days.map((d) => [d.date, d.items.map((it) => it.title)]), [["2026-11-03", ["肉じゃが", "納豆パスタ"]], ["2026-11-28", ["親子丼"]]], "the same recipe twice on one day is one");
+  assert.equal(days[0].items[0].url, "https://example.com/a");
+  assert.doesNotMatch(JSON.stringify(days.map((d) => d.items.map(({ title, url, author }) => ({ title, url, author })))), /ひみつ/);
+});
+
+test("the month page is a separate, unindexed page that only shows safe links and same-site images", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "m", "index.html"), "utf8");
+  assert.match(html, /noindex/);
+  const js = fs.readFileSync(path.join(__dirname, "..", "m", "month.js"), "utf8");
+  assert.doesNotMatch(js, /innerHTML/, "text is put in with textContent");
+  assert.match(js, /\^https\?:/);
+  assert.doesNotMatch(js, /わが家のレシピ/, "no filler label when there is no video");
+  assert.match(js, /mp-item is-link", href: url, target: "_blank"/, "the whole row opens the video");
+  assert.match(js, /href: video, target: "_blank"/, "a calendar cell opens the video");
+  const src = fs.readFileSync(path.join(__dirname, "..", "table-review.js"), "utf8");
+  assert.match(src, /pagePhotos: false/, "photos only when chosen");
+  assert.doesNotMatch(src, /listText/, "no long list text is sent");
 });

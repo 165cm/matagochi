@@ -70,6 +70,7 @@ API（Cloud Run: matagochi-api / Node + Express）  api/src/
 | 投稿者 | `POST /api/creators/request`（掲載停止の申し込み）・`/api/creators/verify`（YouTubeでログイン）・`/api/creators/me`（持ち主の操作・動画を一覧に戻す）・`POST /api/creators/corrections`（修正依頼）・管理 `/api/admin/creators*`（承認画面 `admin/creators.html`） |
 | おすすめ | `/api/trends`・`/api/popular`（読み出すだけ）・`POST /api/trends/refresh`（定期実行：新着を集める＋1日1回の後片付け `housekeeping.js`。APP_MAP §39・§41） |
 | 意見・集計 | `POST /api/feedback`・`POST /api/usage`（管理：`/api/admin/*` は `RECIPE_ADMIN_TOKEN`） |
+| 月の食卓のページ | `POST /api/month-page`・`GET /api/month-page/:id`・`POST /api/month-page/stop`（`api/src/monthPage.js`・見るページは `m/`。APP_MAP §82） |
 | わたしの食卓レビュー | `GET/POST /api/illust`（写真 → 色鉛筆のイラスト。お試し合計3枚・月の円の上限。`api/src/illust.js`・APP_MAP §82） |
 | その他 | `/api/skill/photo`・`/api/search/variants`・`/api/weekly/menu`（`WEEKLY_MENU=on` の時だけ）・`/api/recipes/*`・`/health` |
 
