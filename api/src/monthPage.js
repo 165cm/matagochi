@@ -6,7 +6,7 @@ import { ApiError } from "./errors.js";
 // - URL は推測できない16文字（家庭の ID・年月からは作らない。番号を変えて他の家庭を見られないように）
 // - 同じ家庭・同じ月は同じ URL のまま中身を新しくする。「公開をやめる」で消す
 // - 絵は、同じ場所のアプリの絵（assets/…）か、端末が小さくした画像（data URL）だけ。写真は本人が選んだ時だけ端末が送る
-// - 家族の名前・メモ・評価は受け取らない（受け取る欄がない）。見る人に家庭の ID は返さない
+// - 家族の評価は「次に食べたい頃」の種類だけ（名前は受け取らない。2026-12-10 のユーザーの判断）。メモは受け取らない。見る人に家庭の ID は返さない
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const ID = /^[A-Za-z0-9]{16}$/;
 const ASSET = /^assets\/[\w./-]{1,160}\.(webp|png|jpe?g)$/;
@@ -14,6 +14,8 @@ const DATA = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
 export const MONTH_PAGE_MAX_IMAGE = 80_000; // 1枚の data URL の文字数（240px の WebP なら 10〜30KB）
 export const MONTH_PAGE_MAX_TOTAL = 3_000_000; // 1ページの絵の合計の文字数
 const MAX_ITEMS_PER_DAY = 4;
+const CYCLES = ["tomorrow", "weekly", "twice_month", "monthly", "pause", "never"];
+const ratingsOf = (v) => (Array.isArray(v) ? v.filter((c) => CYCLES.includes(c)).slice(0, 8).sort((a, b) => CYCLES.indexOf(a) - CYCLES.indexOf(b)) : []);
 const B62 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
 const text = (v, n) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "");
@@ -42,7 +44,7 @@ export function cleanMonthPage(body) {
         if (img.length > MONTH_PAGE_MAX_IMAGE) throw new ApiError(413, "image_too_large", "絵の容量が上限を超えています。");
         total += img.length;
       } else if (!ASSET.test(img) || img.includes("..")) img = "";
-      return { title: text(it?.title, 60) || "わが家の一皿", url: link(it?.url), author: text(it?.author, 40), img };
+      return { title: text(it?.title, 60) || "わが家の一皿", url: link(it?.url), author: text(it?.author, 40), img, ratings: ratingsOf(it?.ratings) };
     });
     if (items.length) days.push({ date, items });
   }

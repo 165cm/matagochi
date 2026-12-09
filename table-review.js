@@ -306,7 +306,7 @@ function renderReviewPage(period) {
   const page = reviewPageOf(period);
   const busy = reviewView.busy === "page";
   if (!page) {
-    return `<div class="tr-page"><p class="tr-page-title">🌐 URL で見せる</p><p class="muted small">カレンダーと、レシピの動画のリンクをまとめた専用ページを作ります。URL を知っている人だけが見られます（検索には出ません）。</p>
+    return `<div class="tr-page"><p class="tr-page-title">🌐 URL で見せる</p><p class="muted small">カレンダーと、レシピの動画のリンク・家族の評価（名前なし）をまとめた専用ページを作ります。URL を知っている人だけが見られます（検索には出ません）。</p>
       <label class="tr-name"><input type="checkbox" data-action="review-page-photos" ${reviewView.pagePhotos ? "checked" : ""}> 📷 自分で撮った写真ものせる</label>
       <button type="button" class="primary-button" data-action="review-page-make" ${busy ? "disabled" : ""}>${busy ? "作っています…" : "🌐 ページを作る"}</button></div>`;
   }
@@ -315,6 +315,8 @@ function renderReviewPage(period) {
     <div class="tr-actions"><button type="button" class="primary-button" data-action="review-page-share">📤 URL を送る</button><button type="button" class="secondary-button" data-action="review-page-make" ${busy ? "disabled" : ""}>${busy ? "更新しています…" : "🔄 最新にする"}</button><button type="button" class="text-button" data-action="review-page-stop" ${busy ? "disabled" : ""}>公開をやめる</button></div>
     <label class="tr-name"><input type="checkbox" data-action="review-page-photos" ${reviewView.pagePhotos ? "checked" : ""}> 📷 自分で撮った写真ものせる（「最新にする」で反映）</label></div>`;
 }
+// 家族の評価（次に食べたい頃の種類だけ。名前は送らない。2026-12-10 のユーザーの判断）
+const pageRatings = (recipe) => { try { return Object.values(recipeRatings(recipe || {})).filter(Boolean); } catch { return []; } };
 // ページの絵は小さくして送る（240px の正方形・WebP）。写真は選んだ時だけ。それ以外は色鉛筆 → 同じ場所のアプリの絵（パスだけ送る）
 async function smallImage(src) {
   const im = await loadImg(src);
@@ -337,7 +339,7 @@ async function makeReviewPage() {
   try {
     const days = TableReview.pageDays(TableReview.calendarDays(period, state.evaluations), reviewRecipeOf);
     const body = { month, title: period.title, days: [] };
-    for (const d of days) body.days.push({ date: d.date, items: await Promise.all(d.items.map(async (it) => ({ title: it.title, url: it.url, author: it.author, img: await pageImage(it.record, it.recipe, photos) }))) });
+    for (const d of days) body.days.push({ date: d.date, items: await Promise.all(d.items.map(async (it) => ({ title: it.title, url: it.url, author: it.author, ratings: pageRatings(it.recipe), img: await pageImage(it.record, it.recipe, photos) }))) });
     const res = await fetch(`${API_BASE_URL}/api/month-page`, { method: "POST", headers: { "Content-Type": "application/json", ...ticketHeaders() }, body: JSON.stringify(body) });
     const out = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(out?.error?.message || "ページを作れませんでした。");
@@ -377,7 +379,7 @@ function renderReviewCalendar(period, s) {
   const rows = TableReview.recipeList(s).map((r) => {
     const it = s.items.find((x) => x.records.some((e) => e.id === r.first));
     const e = it?.records.find((x) => isDataPhoto(x.photo)) || it?.records[0] || {};
-    return `<li><img src="${escapeAttr(calArt(e, it?.recipe))}" alt="" loading="lazy"><div><b>${escapeHtml(r.title)}</b><small>${escapeHtml(r.days.map(md).join("・"))}${r.author ? `／${escapeHtml(r.author)}` : ""}</small></div>${r.url ? `<a class="text-button" href="${escapeAttr(r.url)}" target="_blank" rel="noreferrer">▶ 動画</a>` : '<span class="muted small">動画なし</span>'}</li>`;
+    return `<li><img src="${escapeAttr(calArt(e, it?.recipe))}" alt="" loading="lazy"><div><b>${escapeHtml(r.title)}</b><small>${escapeHtml(r.days.map(md).join("・"))}${r.author ? `／${escapeHtml(r.author)}` : ""}</small></div>${r.url ? `<a class="text-button" href="${escapeAttr(r.url)}" target="_blank" rel="noreferrer">▶ 動画</a>` : ""}</li>`;
   }).join("");
   queueMicrotask(() => buildReviewImage().catch(() => {}));
   return `<div class="tr-arts" role="group" aria-label="絵">${artBtn("photo", "📷 写真を使う")}${artBtn("art", "🖼 絵だけ")}</div>
@@ -387,7 +389,7 @@ function renderReviewCalendar(period, s) {
     ${renderReviewPage(period)}
     <p class="tr-label">作ったレシピ ${s.items.length}品</p>
     <ul class="tr-list">${rows}</ul>
-    <p class="muted small">家族の名前・メモ・評価は入りません。</p>`;
+    <p class="muted small">家族の名前・メモは入りません（ページには評価の種類だけ・名前なし）。</p>`;
 }
 // ---- 画像づくり（1080×1920）。プレビューの時に作っておき、📤 を押したらすぐ共有する（iPhone の Safari は、押してから待つと共有を断る）
 const loadImg = (src) => new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.decoding = "async"; im.src = src; });

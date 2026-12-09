@@ -8,6 +8,9 @@
   const pad = (n) => String(n).padStart(2, "0");
   const imgSrc = (v) => { const s = String(v || ""); if (/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s)) return s; if (/^assets\/[\w./-]+\.(webp|png|jpe?g)$/.test(s) && !s.includes("..")) return `../${s}`; return "../assets/dishes/fallback-okazu.webp"; };
   const safeUrl = (v) => (/^https?:\/\/[^\s"'<>]+$/i.test(String(v || "")) ? String(v) : "");
+  const CYCLE = { tomorrow: "😍 明日でも", weekly: "😋 毎週", twice_month: "🙂 月2回", monthly: "🙂 月1回", pause: "😌 しばらくいい", never: "🙅 もう作らない" };
+  // 家族の評価：同じ種類は「×2」にまとめる（名前は出さない）
+  const ratingChips = (list) => { const n = new Map(); for (const c of list || []) if (CYCLE[c]) n.set(c, (n.get(c) || 0) + 1); return Object.keys(CYCLE).filter((c) => n.has(c)).map((c) => [c, n.get(c)]).map(([c, k]) => el("span", { class: `mp-rate mp-${c}`, text: `${CYCLE[c]}${k > 1 ? ` ×${k}` : ""}` })); };
   const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
   function gone(text) { main.replaceChildren(el("p", { class: "mp-gone", text })); }
   // 日曜始まりのマス。作っていない週の行は消す
@@ -33,8 +36,10 @@
       if (!c) { cal.append(el("div", { class: "mp-cell is-blank", "aria-hidden": "true" })); continue; }
       const items = byDay.get(c.date) || [];
       if (!items.length) { cal.append(el("div", { class: "mp-cell", role: "listitem" }, [el("span", { class: "mp-day", text: String(c.day) })])); continue; }
-      const it = items[0];
-      cal.append(el("a", { class: "mp-cell has", role: "listitem", href: `#${anchorOf(it)}`, "aria-label": `${md(c.date)} ${items.map((x) => x.title).join("・")}` }, [
+      const it = items[0], video = safeUrl(it.url);
+      // 押したら元の動画へ（動画のないレシピは、下の一覧へ）
+      const link = video ? { href: video, target: "_blank", rel: "noopener noreferrer" } : { href: `#${anchorOf(it)}` };
+      cal.append(el("a", { class: "mp-cell has", role: "listitem", ...link, "aria-label": `${md(c.date)} ${items.map((x) => x.title).join("・")}${video ? "（動画を開く）" : ""}` }, [
         el("span", { class: "mp-day", text: String(c.day) }),
         el("img", { src: imgSrc(it.img), alt: "", loading: "lazy" }),
         el("span", { class: "mp-name", text: it.title }),
@@ -44,11 +49,14 @@
     const list = el("ul", { class: "mp-list" }, [el("h2", { text: `作ったレシピ ${recipes.size}品` })]);
     for (const r of recipes.values()) {
       const url = safeUrl(r.url);
-      list.append(el("li", { class: "mp-item", id: r.anchor }, [
+      const rates = ratingChips(r.ratings);
+      const kids = [
         el("img", { src: imgSrc(r.img), alt: "", loading: "lazy" }),
-        el("div", {}, [el("b", { text: r.title }), el("small", { text: `${r.days.map(md).join("・")}${r.author ? `／${r.author}` : ""}` })]),
-        url ? el("a", { class: "mp-video", href: url, target: "_blank", rel: "noopener noreferrer", text: "▶ 動画" }) : el("span", { class: "mp-novideo", text: "わが家のレシピ" }),
-      ]));
+        el("div", {}, [el("b", { text: r.title }), el("small", { text: `${r.days.map(md).join("・")}${r.author ? `／${r.author}` : ""}` }), rates.length ? el("div", { class: "mp-rates", "aria-label": "家族の評価" }, rates) : null]),
+        url ? el("span", { class: "mp-video", "aria-hidden": "true", text: "▶ 動画" }) : null,
+      ];
+      // 行のどこを押しても元の動画へ
+      list.append(el("li", { class: "mp-item-wrap", id: r.anchor }, [url ? el("a", { class: "mp-item is-link", href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": `${r.title}の動画を開く` }, kids) : el("div", { class: "mp-item" }, kids)]));
     }
     main.replaceChildren(el("h1", { text: p.title }), el("p", { class: "mp-sub", text: `${plates}皿・${recipes.size}種類` }), cal, list);
   }

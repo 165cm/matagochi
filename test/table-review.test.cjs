@@ -148,6 +148,9 @@ test("the month page is a separate, unindexed page that only shows safe links an
   const js = fs.readFileSync(path.join(__dirname, "..", "m", "month.js"), "utf8");
   assert.doesNotMatch(js, /innerHTML/, "text is put in with textContent");
   assert.match(js, /\^https\?:/);
+  assert.doesNotMatch(js, /わが家のレシピ/, "no filler label when there is no video");
+  assert.match(js, /mp-item is-link", href: url, target: "_blank"/, "the whole row opens the video");
+  assert.match(js, /href: video, target: "_blank"/, "a calendar cell opens the video");
   const src = fs.readFileSync(path.join(__dirname, "..", "table-review.js"), "utf8");
   assert.match(src, /pagePhotos: false/, "photos only when chosen");
   assert.doesNotMatch(src, /listText/, "no long list text is sent");
