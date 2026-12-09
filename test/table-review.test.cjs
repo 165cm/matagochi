@@ -101,3 +101,32 @@ test("a drawn illustration is kept in memory even when the phone's storage is fu
   assert.equal(ctx.globalThis.out.saveIllust("e1", "data:image/webp;base64,AAA"), false, "could not be saved");
   assert.equal(ctx.globalThis.out.illustCache().e1.url, "data:image/webp;base64,AAA", "but still usable right now");
 });
+
+test("month calendar: past months up to the last day, Sunday first, later days marked (2026-12-09 user request)", () => {
+  const nov = TR.monthPeriod("2026-12-09", 1);
+  assert.deepEqual([nov.start, nov.end, nov.last, nov.title, nov.chip], ["2026-11-01", "2026-11-30", "2026-11-30", "11月のわたしの食卓", "11月"]);
+  const dec25 = TR.monthPeriod("2026-01-09", 1);
+  assert.deepEqual([dec25.start, dec25.end, dec25.title], ["2025-12-01", "2025-12-31", "2025年12月のわたしの食卓"]);
+  assert.equal(TR.periods("2026-12-09", 1)[1].start, "2026-11-01");
+  const now = TR.monthPeriod("2026-11-24");
+  const cells = TR.calendarDays(now, [ev("1", "a", "2026-11-02"), ev("2", "b", "2026-11-02"), ev("3", "c", "2026-10-31")]);
+  assert.equal(cells.filter((c) => c === null).length, 0, "11/1/2026 is a Sunday");
+  assert.equal(cells.length, 30);
+  assert.deepEqual(cells[1].recs.map((e) => e.id), ["1", "2"]);
+  assert.equal(cells[23].later, false); assert.equal(cells[24].later, true, "11/25 is after today");
+  assert.equal(TR.calendarDays(TR.monthPeriod("2026-12-09"), []).slice(0, 2).join(), ",", "12/1/2026 is a Tuesday: two blanks");
+});
+
+test("recipe list text: one line per recipe in the order first made, dates, video link (http only), no names or memos", () => {
+  const rs = {
+    a: { id: "a", title: "肉じゃが", author: "料理家A", videoUrl: "https://example.com/v/a", ingredients: [] },
+    b: { id: "b", title: "納豆パスタ", videoUrl: "javascript:alert(1)", ingredients: [] },
+  };
+  const period = TR.monthPeriod("2026-12-09", 1);
+  const s = TR.summarize({ evaluations: [ev("1", "a", "2026-11-20", { memo: "ひみつ" }), ev("2", "b", "2026-11-05"), ev("3", "a", "2026-11-02")], period, recipeOf: (e) => rs[e.recipeId] });
+  const list = TR.recipeList(s);
+  assert.deepEqual(list.map((r) => [r.title, r.days.join(), r.url]), [["肉じゃが", "2026-11-02,2026-11-20", "https://example.com/v/a"], ["納豆パスタ", "2026-11-05", ""]]);
+  const text = TR.listText(period, s, "https://x/lp/?from=review");
+  assert.equal(text, "11月のわたしの食卓 🍳\n作ったレシピ 2品\n\n・肉じゃが（11/2・11/20）／料理家A\nhttps://example.com/v/a\n\n・納豆パスタ（11/5）\n\n#リピごち\nhttps://x/lp/?from=review");
+  assert.doesNotMatch(text, /ひみつ|javascript/);
+});

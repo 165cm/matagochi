@@ -14,14 +14,23 @@
   const between = (a, b) => Math.round((Date.parse(`${b}T12:00:00`) - Date.parse(`${a}T12:00:00`)) / 86400000);
 
   // 期間：今週はレシートと同じ（金〜日は今週、月〜木は先週）。1か月は暦の月（今月）。2026年は暦の年（今日まで）。
-  function periods(now) {
+  // 暦の月。back＝さかのぼる月の数（0＝今月で、今日まで。前の月は末日まで）。last はカレンダーに並べる最後の日
+  function monthPeriod(now, back = 0) {
+    const [y, m] = now.split("-").map(Number);
+    const d = new Date(y, m - 1 - Math.max(0, back), 1, 12);
+    const Y = d.getFullYear(), M = d.getMonth() + 1;
+    const last = `${Y}-${pad(M)}-${pad(new Date(Y, M, 0, 12).getDate())}`;
+    const label = Y === y ? `${M}月` : `${Y}年${M}月`;
+    return { key: "month", start: `${Y}-${pad(M)}-01`, end: back > 0 ? last : now, last, title: `${label}のわたしの食卓`, chip: label };
+  }
+  function periods(now, monthBack = 0) {
     const d = new Date(`${now}T12:00:00`).getDay();
     const monday = addDays(now, -((d + 6) % 7));
     const week = d >= 5 || d === 0 ? { start: monday, end: now, word: "今週" } : { start: addDays(monday, -7), end: addDays(monday, -1), word: "先週" };
-    const y = now.slice(0, 4), m = Number(now.slice(5, 7));
+    const y = now.slice(0, 4);
     return [
       { key: "year", start: `${y}-01-01`, end: now, title: `${y}年のわたしの食卓`, chip: `${y}年` },
-      { key: "month", start: `${now.slice(0, 7)}-01`, end: now, title: `${m}月のわたしの食卓`, chip: `${m}月` },
+      monthPeriod(now, monthBack),
       { key: "week", start: week.start, end: week.end, title: `${week.word}の夜ごはん`, chip: week.word },
     ];
   }
@@ -101,19 +110,47 @@
     for (const k of order) if (c[k]) return c[k];
     return s.count === 1 ? "この一皿から、わたしの食卓" : `${s.count}回の夜ごはん、おつかれさま`;
   }
+  // 📅 カレンダー（日曜始まり。いまの「わたしの食卓」のカレンダーと同じ）。月の頭の空きは null。今日より先の日は later
+  function calendarDays(period, evaluations) {
+    const byDay = new Map();
+    for (const e of records(evaluations, period)) byDay.set(dayOf(e), [...(byDay.get(dayOf(e)) || []), e]);
+    const last = period.last || period.end;
+    const lead = new Date(`${period.start}T12:00:00`).getDay();
+    return [...Array(lead).fill(null), ...Array.from({ length: between(period.start, last) + 1 }, (_, i) => {
+      const date = addDays(period.start, i);
+      return { date, day: i + 1, later: date > period.end, recs: byDay.get(date) || [] };
+    })];
+  }
+  // 作ったレシピの一覧（はじめて作った日の順。同じレシピは1行にして日付を並べる）。動画の URL は http(s) のものだけ
+  const safeUrl = (u) => { const t = String(u || "").trim(); return /^https?:\/\/\S+$/i.test(t) ? t : ""; };
+  function recipeList(s) {
+    return (s?.items || []).map((it) => ({
+      title: String(it.recipe?.title || it.records[0]?.recipeTitle || "わが家の一皿"),
+      author: String(it.recipe?.author || "").trim(),
+      url: safeUrl(it.recipe?.videoUrl),
+      days: [...new Set(it.records.map(dayOf))].sort(),
+      first: it.records[0]?.id || "",
+    })).sort((a, b) => a.days[0].localeCompare(b.days[0]));
+  }
+  // 投稿の文（一覧と動画のリンク）。家族の名前・メモ・評価は入れない
+  function listText(period, s, link = "") {
+    const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+    const rows = recipeList(s).map((r) => `・${r.title}（${r.days.map(md).join("・")}）${r.author ? `／${r.author}` : ""}${r.url ? `\n${r.url}` : ""}`);
+    return [`${period.title} 🍳`, `作ったレシピ ${rows.length}品`, "", ...rows.flatMap((r, i) => (i ? ["", r] : [r])), "", "#リピごち", link].filter((x, i, a) => !(i === a.length - 1 && !x)).join("\n");
+  }
   const numbers = (s) => (s && !s.empty ? `${s.count}皿・${s.kinds}種類` : "");
   // 共通の色鉛筆の絵（最初から入っている48品。assets/illust/<id>.webp）
   const SHARED = new Set(Array.from({ length: 48 }, (_, i) => `starter-${51 + i}`));
   const sharedIllust = (recipe) => { const id = [recipe?.id, recipe?.starterId].find((x) => SHARED.has(String(x || ""))); return id ? `assets/illust/${id}.webp` : ""; };
   // できた画像を使ってよいのは、いまの選び方（期間・表紙・絵・料理名）で作った画像の時だけ（選び直した直後に古い画像を出さない。Codex review #275）
   const outReady = (out, key, busy = "") => !!(out && out.url && out.file && key && out.key === key && !busy);
-  const api = { periods, records, summarize, recommend, phrase, numbers, sharedIllust, outReady };
+  const api = { periods, monthPeriod, calendarDays, recipeList, listText, records, summarize, recommend, phrase, numbers, sharedIllust, outReady };
   root.TableReview = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);
 
 /* ---- 画面（ブラウザのみ） ---- */
-let reviewView = null; // { period, cover（記録ID）, art: "pencil"|"photo"|"app", showName, busy, error }
+let reviewView = null; // { period, cover（記録ID）, art: "pencil"|"photo"|"app", showName, busy, error, monthBack（さかのぼる月）, form: "calendar"|"cover"（月の時の形）, calArt: "photo"|"art" }
 let reviewTrial = null; // サーバーの { used, total, left, paused }
 let reviewOut = { key: "", file: null, url: "" };
 let reviewBuilding = ""; // いま作っている画像の鍵（同じものを二重に作らない）
@@ -133,7 +170,7 @@ function saveIllust(recordId, dataUrl) {
 }
 const reviewRecipeOf = (e) => recipeById(e.recipeId) || Lifestyle.curated.find((c) => c.id === e.recipeId) || { id: e.recipeId, title: e.recipeTitle || "わが家の一皿", ingredients: [] };
 function reviewData() {
-  const ps = TableReview.periods(today());
+  const ps = TableReview.periods(today(), reviewView.monthBack || 0);
   const period = ps.find((p) => p.key === reviewView.period) || ps[0];
   const names = typeof raterNames === "function" ? raterNames() : [];
   const lovers = (r) => Object.values(recipeRatings(r)).filter((c) => c === "weekly" || c === "tomorrow").length;
@@ -141,21 +178,39 @@ function reviewData() {
   const cover = s.items.find((it) => it.records.some((e) => e.id === reviewView.cover)) || TableReview.recommend(period.key, s.items);
   return { ps, period, s, cover, solo: names.length < 2 };
 }
+// 月の時は 📅 カレンダー（日ごとの絵と料理名＋動画のリンクの一覧）も選べる
+const reviewIsCal = () => !!reviewView && reviewView.period === "month" && reviewView.form === "calendar";
+// いちばん古い記録の月まで、さかのぼれる
+function reviewMonthMax() {
+  const days = (state.evaluations || []).filter((e) => !String(e.id || "").startsWith("demo-")).map((e) => String(e.cookedAt || "").slice(0, 7)).filter((m) => /^\d{4}-\d{2}$/.test(m)).sort();
+  if (!days.length) return 0;
+  const [y, m] = today().split("-").map(Number), [y0, m0] = days[0].split("-").map(Number);
+  return Math.max(0, (y - y0) * 12 + (m - m0));
+}
 const recordOf = (id) => state.evaluations.find((e) => e.id === id);
 // 表紙の絵の候補：AI の色鉛筆（作った絵）・共通の色鉛筆・写真・アプリの絵
 function coverArts(cover) {
   if (!cover) return {};
   const photoRec = cover.records.find((e) => isDataPhoto(e.photo));
   const made = cover.records.map((e) => illustCache()[e.id]).find(Boolean);
-  const app = cardImageInfo(cover.recipe).url;
-  const t = Lifestyle.traits(cover.recipe || {});
   return {
     illust: made?.url || "",
     shared: TableReview.sharedIllust(cover.recipe),
     photo: photoRec?.photo || "",
     photoId: photoRec?.id || "",
-    app: /^assets\//.test(app) && !/photo-unavailable/.test(app) ? app : `assets/dishes/fallback-${{ rice: "rice", noodle: "noodle", bread: "bread" }[t.staple] || "okazu"}.webp`,
+    app: appArt(cover.recipe),
   };
+}
+// 同じ場所のアプリの絵（ない時は主食ごとの絵）
+function appArt(recipe) {
+  const app = cardImageInfo(recipe).url;
+  const t = Lifestyle.traits(recipe || {});
+  return /^assets\//.test(app) && !/photo-unavailable/.test(app) ? app : `assets/dishes/fallback-${{ rice: "rice", noodle: "noodle", bread: "bread" }[t.staple] || "okazu"}.webp`;
+}
+// カレンダーのマスの絵：📷 写真 ＝ その日の写真 → 色鉛筆 → アプリの絵／🖼 絵 ＝ 写真は使わない
+function calArt(e, recipe) {
+  if (reviewView?.calArt !== "art" && isDataPhoto(e.photo)) return e.photo;
+  return illustCache()[e.id]?.url || TableReview.sharedIllust(recipe) || appArt(recipe);
 }
 function chosenArt(arts) {
   const art = reviewView.art;
@@ -167,7 +222,9 @@ function chosenArt(arts) {
   return { src: arts.app, ai: false };
 }
 function openTableReview() {
-  reviewView = { period: "year", cover: "", art: "pencil", showName: true, busy: "", error: "" };
+  // ふりかえりで前の月を見ている時は、その月から
+  const back = typeof reflMonth === "number" && reflMonth < 0 ? -reflMonth : 0;
+  reviewView = { period: back ? "month" : "year", cover: "", art: "pencil", showName: true, busy: "", error: "", monthBack: back, form: "calendar", calArt: "photo" };
   reviewOut = { key: "", file: null, url: "" }; reviewBuilding = "";
   if (API_BASE_URL && typeof ticketHeaders === "function") {
     fetch(`${API_BASE_URL}/api/illust`, { headers: ticketHeaders() }).then((r) => (r.ok ? r.json() : null)).then((v) => { if (v && reviewView) { reviewTrial = v; render(); } }).catch(() => {});
@@ -181,10 +238,14 @@ function closeTableReview() {
 function renderTableReview() {
   if (!reviewView) return "";
   const { ps, period, s, cover, solo } = reviewData();
-  const chips = ps.map((p) => `<button type="button" class="chip-button" data-action="review-period" data-period="${p.key}" aria-pressed="${p.key === period.key}">${escapeHtml(p.chip)}</button>`).join("");
+  const chips = ps.map((p) => `<button type="button" class="chip-button" data-action="review-period" data-period="${p.key}" aria-pressed="${p.key === period.key}">${escapeHtml(p.key === "month" ? "月" : p.chip)}</button>`).join("");
+  const monthBar = period.key === "month" ? `<div class="month-nav tr-month"><button type="button" class="round-icon" data-action="review-month" data-delta="1" aria-label="前の月" ${(reviewView.monthBack || 0) >= reviewMonthMax() ? "disabled" : ""}>‹</button><strong>${escapeHtml(period.chip)}</strong><button type="button" class="round-icon" data-action="review-month" data-delta="-1" aria-label="次の月" ${reviewView.monthBack ? "" : "disabled"}>›</button></div>
+    <div class="tr-arts" role="group" aria-label="形"><button type="button" class="chip-button" data-action="review-form" data-form="calendar" aria-pressed="${reviewIsCal()}">📅 カレンダー</button><button type="button" class="chip-button" data-action="review-form" data-form="cover" aria-pressed="${!reviewIsCal()}">🖼 表紙の一皿</button></div>` : "";
   let body;
   if (s.empty) {
     body = `<div class="tr-empty">${yohaku("bowl")}<p>この期間の記録は、まだありません。</p><p class="muted small">「作った」を押すと、ここで1枚にできます。</p></div>`;
+  } else if (reviewIsCal()) {
+    body = renderReviewCalendar(period, s);
   } else {
     const arts = coverArts(cover);
     const thumbs = s.items.slice(0, 12).map((it) => {
@@ -209,7 +270,25 @@ function renderTableReview() {
   }
   return `<div class="tr-overlay" role="dialog" aria-modal="true" aria-label="わたしの食卓レビュー"><div class="tr-backdrop" data-action="review-close"></div><section class="tr-sheet">
     <header class="tr-head"><h3>📮 わたしの食卓レビュー</h3><button type="button" class="round-icon" data-action="review-close" aria-label="閉じる">×</button></header>
-    <div class="tr-periods" role="group" aria-label="期間">${chips}</div>${body}</section></div>`;
+    <div class="tr-periods" role="group" aria-label="期間">${chips}</div>${monthBar}${body}</section></div>`;
+}
+// 📅 カレンダーの形：画像のプレビュー・共有と、作ったレシピの一覧（動画のリンクつき。投稿の文に入る）
+function renderReviewCalendar(period, s) {
+  const ready = reviewReady();
+  const artBtn = (key, label) => `<button type="button" class="chip-button" data-action="review-cal-art" data-art="${key}" aria-pressed="${(reviewView.calArt || "photo") === key}">${label}</button>`;
+  const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+  const rows = TableReview.recipeList(s).map((r) => {
+    const it = s.items.find((x) => x.records.some((e) => e.id === r.first));
+    const e = it?.records.find((x) => isDataPhoto(x.photo)) || it?.records[0] || {};
+    return `<li><img src="${escapeAttr(calArt(e, it?.recipe))}" alt="" loading="lazy"><div><b>${escapeHtml(r.title)}</b><small>${escapeHtml(r.days.map(md).join("・"))}${r.author ? `／${escapeHtml(r.author)}` : ""}</small></div>${r.url ? `<a class="text-button" href="${escapeAttr(r.url)}" target="_blank" rel="noreferrer">▶ 動画</a>` : '<span class="muted small">動画なし</span>'}</li>`;
+  }).join("");
+  queueMicrotask(() => buildReviewImage().catch(() => {}));
+  return `<div class="tr-arts" role="group" aria-label="絵">${artBtn("photo", "📷 写真を使う")}${artBtn("art", "🖼 絵だけ")}</div>
+    <div class="tr-preview">${ready ? `<img src="${escapeAttr(reviewOut.url)}" alt="${escapeAttr(`${period.title}のカレンダー`)}">` : `<div class="tr-wait"><p>画像を作っています…</p></div>`}</div>
+    <div class="tr-actions"><button type="button" class="primary-button" data-action="review-share" ${ready ? "" : "disabled"}>📤 シェア</button><button type="button" class="secondary-button" data-action="review-save" ${ready ? "" : "disabled"}>⬇ 保存</button><button type="button" class="text-button" data-action="review-copy">🔗 一覧をコピー</button></div>
+    <p class="tr-label">作ったレシピ ${s.items.length}品（📤 シェアの文に、動画のリンクつきで入ります）</p>
+    <ul class="tr-list">${rows}</ul>
+    <p class="muted small">家族の名前・メモ・評価は入りません。</p>`;
 }
 // ---- 画像づくり（1080×1920）。プレビューの時に作っておき、📤 を押したらすぐ共有する（iPhone の Safari は、押してから待つと共有を断る）
 const loadImg = (src) => new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.decoding = "async"; im.src = src; });
@@ -223,12 +302,82 @@ function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); 
 // いまの選び方の鍵（期間・表紙・絵・料理名・ひとこと・数字）
 function reviewKey(d = reviewData()) {
   if (!reviewView || !d.cover) return "";
+  if (reviewIsCal()) return JSON.stringify(["cal", d.period.start, d.period.end, d.period.last, reviewView.calArt, d.s.count, TableReview.calendarDays(d.period, state.evaluations).map((c) => (c ? c.recs.map((e) => { const a = calArt(e, reviewRecipeOf(e)); return `${e.id}:${reviewRecipeOf(e).title}:${a.length}:${a.slice(-24)}`; }).join("|") : ""))]);
   const art = chosenArt(coverArts(d.cover));
   return JSON.stringify([d.period.key, d.period.start, d.period.end, d.cover.key, art.src.length, art.src.slice(-40), reviewView.showName, TableReview.phrase(d.period.key, d.s, { solo: d.solo }), d.s.count, d.s.kinds]);
 }
 const reviewReady = () => !!reviewView && TableReview.outReady(reviewOut, reviewKey(), reviewView.busy);
+const REVIEW_FONT = `"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif`;
+// 下：よはく・アプリの名前（検索で見つかる名前）
+async function drawReviewFooter(ctx, W, H, font) {
+  const yo = await loadImg(`assets/yohaku/happy.webp`).catch(() => null);
+  if (yo) ctx.drawImage(yo, 90, H - 260, 170, 170 * (yo.height / yo.width));
+  ctx.textAlign = "left"; ctx.fillStyle = "#3b2f25"; ctx.font = `700 60px ${font}`; ctx.fillText("リピごち", 300, H - 170);
+  ctx.fillStyle = "#8a7a68"; ctx.font = `400 30px ${font}`; ctx.fillText("「今日なに食べる？」を、過去の食卓から。", 300, H - 118);
+}
+// 決まった行数に収める（はみ出す時は最後の行を「…」に）
+function clipLines(ctx, text, maxWidth, n) {
+  const lines = []; let line = "";
+  for (const ch of String(text)) { if (ctx.measureText(line + ch).width > maxWidth && line) { lines.push(line); line = ch; } else line += ch; }
+  if (line) lines.push(line);
+  if (lines.length <= n) return lines;
+  let last = lines[n - 1];
+  while (last && ctx.measureText(last + "…").width > maxWidth) last = last.slice(0, -1);
+  return [...lines.slice(0, n - 1), last + "…"];
+}
+// 📅 カレンダーの画像（1080×1920）：日曜始まり。作った日のマスに絵と料理名（同じ日に2品以上は「+1」）
+async function buildCalendarImage() {
+  const d = reviewData();
+  const { period, s } = d;
+  const key = reviewKey(d);
+  if (!key || reviewOut.key === key || reviewBuilding === key) return;
+  reviewBuilding = key;
+  const W = 1080, H = 1920, font = REVIEW_FONT;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fbf6ec"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#3b2f25"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  ctx.font = `700 64px ${font}`; ctx.fillText(period.title, W / 2, 150);
+  ctx.fillStyle = "#8a7a68"; ctx.font = `400 34px ${font}`; ctx.fillText(TableReview.numbers(s), W / 2, 210);
+  const cells = TableReview.calendarDays(period, state.evaluations);
+  const rows = Math.ceil(cells.length / 7), GX = 36, CW = 144, TOP = 320, RH = Math.min(240, Math.floor(1300 / rows));
+  ctx.font = `700 28px ${font}`;
+  ["日", "月", "火", "水", "木", "金", "土"].forEach((w, i) => { ctx.fillStyle = i === 0 ? "#b5532f" : i === 6 ? "#4f6f8f" : "#8a7a68"; ctx.fillText(w, GX + CW * i + CW / 2, TOP - 22); });
+  const imgs = new Map();
+  const imgOf = (src) => { if (!imgs.has(src)) imgs.set(src, loadImg(src).catch(() => null)); return imgs.get(src); };
+  const S = Math.min(120, RH - 104);
+  for (let i = 0; i < cells.length; i++) {
+    const cell = cells[i];
+    if (!cell) continue;
+    const x = GX + CW * (i % 7), y = TOP + RH * Math.floor(i / 7);
+    roundRect(ctx, x + 4, y + 4, CW - 8, RH - 8, 18);
+    ctx.fillStyle = cell.recs.length ? "#ffffff" : cell.later ? "rgba(239,230,214,.35)" : "#f4ecdf"; ctx.fill();
+    ctx.textAlign = "left"; ctx.fillStyle = cell.later ? "#c9bba8" : "#6b5b4b"; ctx.font = `700 24px ${font}`; ctx.fillText(String(cell.day), x + 16, y + 34);
+    if (!cell.recs.length) continue;
+    const e = cell.recs[0], r = reviewRecipeOf(e);
+    const ix = x + (CW - S) / 2, iy = y + 44;
+    const img = (await imgOf(calArt(e, r))) || (await imgOf(appArt(r)));
+    ctx.save(); roundRect(ctx, ix, iy, S, S, 16); ctx.clip(); ctx.fillStyle = "#efe6d6"; ctx.fillRect(ix, iy, S, S);
+    if (img) { const k = Math.max(S / img.width, S / img.height); const w = img.width * k, h = img.height * k; ctx.drawImage(img, ix + (S - w) / 2, iy + (S - h) / 2, w, h); }
+    ctx.restore();
+    if (cell.recs.length > 1) { ctx.fillStyle = "rgba(59,47,37,.78)"; roundRect(ctx, ix + S - 46, iy + 6, 40, 28, 14); ctx.fill(); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = `700 20px ${font}`; ctx.fillText(`+${cell.recs.length - 1}`, ix + S - 26, iy + 27); }
+    ctx.textAlign = "center"; ctx.fillStyle = "#3b2f25"; ctx.font = `700 20px ${font}`;
+    clipLines(ctx, r.title || "わが家の一皿", CW - 16, 2).forEach((l, j) => ctx.fillText(l, x + CW / 2, iy + S + 26 + j * 24));
+  }
+  ctx.textAlign = "center"; ctx.fillStyle = "#8a7a68"; ctx.font = `400 28px ${font}`;
+  ctx.fillText("レシピの動画は、投稿の文から", W / 2, TOP + RH * rows + 44);
+  await drawReviewFooter(ctx, W, H, font);
+  const blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
+  if (reviewBuilding !== key) return; // 作っている間に選び直した
+  reviewBuilding = "";
+  if (!blob) return;
+  if (reviewOut.url) URL.revokeObjectURL(reviewOut.url);
+  reviewOut = { key, file: new File([blob], `ripigochi-${period.start.slice(0, 7)}.png`, { type: "image/png" }), url: URL.createObjectURL(blob) };
+  if (reviewView) render();
+}
 async function buildReviewImage() {
   if (!reviewView || reviewView.busy === "drawing") return;
+  if (reviewIsCal()) return buildCalendarImage();
   const { period, s, cover, solo } = reviewData();
   if (!cover) return;
   const art = chosenArt(coverArts(cover));
@@ -236,7 +385,7 @@ async function buildReviewImage() {
   const key = reviewKey({ period, s, cover, solo });
   if (reviewOut.key === key || reviewBuilding === key) return;
   reviewBuilding = key;
-  const W = 1080, H = 1920, font = `"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif`;
+  const W = 1080, H = 1920, font = REVIEW_FONT;
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const ctx = c.getContext("2d");
   ctx.fillStyle = "#fbf6ec"; ctx.fillRect(0, 0, W, H);
@@ -261,11 +410,7 @@ async function buildReviewImage() {
   ctx.font = `700 56px ${font}`; ctx.fillStyle = "#b5532f";
   for (const l of wrapText(ctx, line, 940)) { ctx.fillText(l, W / 2, y); y += 74; }
   ctx.fillStyle = "#8a7a68"; ctx.font = `400 38px ${font}`; ctx.fillText(TableReview.numbers(s), W / 2, y + 10);
-  // 下：よはく・アプリの名前（検索で見つかる名前）
-  const yo = await loadImg(`assets/yohaku/happy.webp`).catch(() => null);
-  if (yo) ctx.drawImage(yo, 90, H - 260, 170, 170 * (yo.height / yo.width));
-  ctx.textAlign = "left"; ctx.fillStyle = "#3b2f25"; ctx.font = `700 60px ${font}`; ctx.fillText("リピごち", 300, H - 170);
-  ctx.fillStyle = "#8a7a68"; ctx.font = `400 30px ${font}`; ctx.fillText("「今日なに食べる？」を、過去の食卓から。", 300, H - 118);
+  await drawReviewFooter(ctx, W, H, font);
   const blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
   if (reviewBuilding !== key) return; // 作っている間に選び直した
   reviewBuilding = "";
@@ -275,7 +420,7 @@ async function buildReviewImage() {
   if (reviewView) render();
 }
 const reviewLink = () => { try { return new URL("lp/?from=review", location.href.split(/[?#]/)[0].replace(/[^/]*$/, "")).href; } catch { return "https://165cm.github.io/matagochi/lp/?from=review"; } };
-const reviewText = () => { const { period } = reviewData(); return `${period.title} 🍳\n#リピごち\n${reviewLink()}`; };
+const reviewText = () => { const { period, s } = reviewData(); return reviewIsCal() ? TableReview.listText(period, s, reviewLink()) : `${period.title} 🍳\n#リピごち\n${reviewLink()}`; };
 // 写真を縮めて送る（1MB 以下・1024px）
 async function photoForIllust(dataUrl) {
   const im = await loadImg(dataUrl);
@@ -326,6 +471,9 @@ function handleTableReviewAction(action, data) {
   if (!reviewView) return false;
   if (action === "review-close") { closeTableReview(); render(); return true; }
   if (action === "review-period") { reviewView.period = data.period; reviewView.cover = ""; reviewView.error = ""; render(); return true; }
+  if (action === "review-month") { reviewView.monthBack = Math.min(reviewMonthMax(), Math.max(0, (reviewView.monthBack || 0) + Number(data.delta || 0))); reviewView.cover = ""; reviewView.error = ""; render(); return true; }
+  if (action === "review-form") { reviewView.form = data.form === "cover" ? "cover" : "calendar"; render(); return true; }
+  if (action === "review-cal-art") { reviewView.calArt = data.art === "art" ? "art" : "photo"; render(); return true; }
   if (action === "review-cover") { reviewView.cover = data.id; reviewView.error = ""; render(); return true; }
   if (action === "review-art") { reviewView.art = data.art; render(); return true; }
   if (action === "review-name") { reviewView.showName = !reviewView.showName; render(); return true; }
@@ -333,7 +481,7 @@ function handleTableReviewAction(action, data) {
   if (action === "review-share") { shareReview(); return true; }
   if (action === "review-save") { saveReview(); return true; }
   if (action === "review-copy") {
-    navigator.clipboard?.writeText(reviewText()).then(() => showToast("📋 コピーしました。投稿に貼ってください"), () => showToast("コピーできませんでした"));
+    navigator.clipboard?.writeText(reviewText()).then(() => showToast(reviewIsCal() ? "📋 一覧（動画のリンクつき）をコピーしました" : "📋 コピーしました。投稿に貼ってください"), () => showToast("コピーできませんでした"));
     return true;
   }
   return false;

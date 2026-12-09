@@ -5301,3 +5301,10 @@ body.has-sheet { overflow: hidden; }
 .tr-periods .chip-button, .tr-arts .chip-button { min-height: 40px; padding: 4px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .tr-periods .chip-button[aria-pressed="true"], .tr-arts .chip-button[aria-pressed="true"] { border-color: var(--tomato); background: #fff1ec; color: var(--sage-dark); }
 .tr-actions button:disabled { opacity: 0.5; cursor: default; }
+.tr-month { justify-content: center; }
+.tr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tr-list li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 12px; background: var(--surface-soft); }
+.tr-list img { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; display: block; }
+.tr-list b { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.tr-list small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.tr-list .text-button { white-space: nowrap; min-height: 40px; display: inline-flex; align-items: center; }
