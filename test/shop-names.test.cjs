@@ -34,6 +34,7 @@ function setupApp() {
     "skills.js",
     "aisles.js",
     "lifestyle.js",
+    "low-salt.js",
     "profile-talk.js",
     "talk-ui.js",
     "daily-ui.js",

@@ -94,6 +94,7 @@ function app({ now = "2026-11-09T10:00:00Z" } = {}) {
     "skills.js",
     "aisles.js",
     "lifestyle.js",
+    "low-salt.js",
     "profile-talk.js",
     "talk-ui.js",
     "daily-ui.js",

@@ -1,5 +1,5 @@
-const CACHE_NAME = "ripigochi-v255";
-const APP_VERSION = "20261210-month-nav";
+const CACHE_NAME = "ripigochi-v256";
+const APP_VERSION = "20261210-low-salt";
 const CORE_ASSETS = [
   "./assets/dish-picks/shogayaki.webp",
   "./assets/dish-picks/karaage.webp",
@@ -32,6 +32,7 @@ const CORE_ASSETS = [
   `./skills.js?v=${APP_VERSION}`,
   `./aisles.js?v=${APP_VERSION}`,
   `./lifestyle.js?v=${APP_VERSION}`,
+  `./low-salt.js?v=${APP_VERSION}`,
   `./profile-talk.js?v=${APP_VERSION}`,
   `./talk-ui.js?v=${APP_VERSION}`,
   `./daily-ui.js?v=${APP_VERSION}`,
