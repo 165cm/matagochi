@@ -17,7 +17,8 @@ function assertRoomId(roomId) {
 }
 
 // 後から足した同期の項目。古い版のアプリが送らなかった時は、保存済みの値を残す。
-export const KEEP_WHEN_MISSING = ["sharedPolicies", "itemPrefs", "pantryMeta", "shopUndone"];
+// lowSalt：🧂 減塩版（#283 より前の版は知らない。Codex review #283）
+export const KEEP_WHEN_MISSING = ["sharedPolicies", "itemPrefs", "pantryMeta", "shopUndone", "lowSalt"];
 
 export async function getSyncRoom(store, roomId, { since = "" } = {}) {
   assertStore(store);

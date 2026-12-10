@@ -96,3 +96,17 @@ test("low salt: kept through saving and sync (newer change wins), broken entries
   const clean = JSON.parse(run(`JSON.stringify(normalizeLowSaltMap({ok:${JSON.stringify(entry(true, ""))}, bad:{on:true,changes:[{i:"x"}]}, worse:"x"}))`));
   assert.deepEqual(Object.keys(clean), ["ok"]);
 });
+
+test("low salt: the per-serving salt follows the 'amount to eat' setting like the ingredient list (Codex review #283)", () => {
+  const run = setupApp();
+  const plain = { ...ginger, ingredients: ginger.ingredients.filter((x) => !["塩", "鶏ガラスープ"].includes(x.name)) };
+  run(`state.recipes=[${JSON.stringify(plain)}]`);
+  const v = JSON.stringify(LowSalt.fromTable(plain));
+  const one = JSON.parse(run(`JSON.stringify(lowSaltSummary(state.recipes[0], ${v}))`));
+  run("state.portionByRecipe[portionKey(state.recipes[0])]=0.5");
+  const half = JSON.parse(run(`JSON.stringify(lowSaltSummary(state.recipes[0], ${v}))`));
+  const nums = (t) => t.match(/[\d.]+(?=g)/g).map(Number);
+  assert.ok(one.whole && half.whole);
+  assert.deepEqual(nums(half.text), nums(one.text).map((x) => Math.round(x * 5) / 10));
+  assert.equal(half.pct, one.pct);
+});

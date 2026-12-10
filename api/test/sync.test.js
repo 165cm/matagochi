@@ -146,3 +146,13 @@ test('older clients cannot drop conflict-aware plan data after a room upgrades',
  await assert.rejects(putSyncRoom(store,ROOM_ID,{baseRevision:first.revision,data:payload()}),e=>e.code==='sync_upgrade_required');
  assert.equal((await getSyncRoom(store,ROOM_ID)).revision,first.revision);
 });
+
+test("an old app that does not know the low-salt versions keeps lowSalt (Codex review #283)", async () => {
+  const store = createMemorySyncStore();
+  const lowSalt = { "v:abcDEF12345": { on: true, changes: [{ i: 1, name: "しょうゆ", from: "大さじ2", amount: "大さじ1と1/3" }], tips: [], source: "ai", updatedAt: "2026-12-10T00:00:00Z" } };
+  const first = await putSyncRoom(store, ROOM_ID, { data: payload({ lowSalt }), baseRevision: "" });
+  const old = await putSyncRoom(store, ROOM_ID, { data: payload(), baseRevision: first.revision });
+  assert.deepEqual((await getSyncRoom(store, ROOM_ID)).data.lowSalt, lowSalt);
+  await putSyncRoom(store, ROOM_ID, { data: payload({ lowSalt: {} }), baseRevision: old.revision });
+  assert.deepEqual((await getSyncRoom(store, ROOM_ID)).data.lowSalt, {});
+});

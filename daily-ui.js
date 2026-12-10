@@ -4707,8 +4707,11 @@ function lowSaltSummary(recipe, variant) {
   const after = estimateRecipeNutrition({ ...recipe, ingredients: LowSalt.apply(recipe.ingredients || [], variant) });
   if (!(after.totalSaltG < before.totalSaltG)) return null;
   const pct = Math.round((1 - after.totalSaltG / before.totalSaltG) * 100);
-  if (before.saltG != null && after.saltG != null) return { pct, text: `1人分の塩分 約${before.saltG}g → 約${after.saltG}g`, whole: true };
-  return { pct, text: `分量の分かる調味料で 約${before.totalSaltG}g → 約${after.totalSaltG}g（全体）`, whole: false };
+  // 1人分は、材料の一覧と同じ「食べる量」の倍率で（量×0.5 なら塩分も半分。Codex review #283）
+  const f = typeof portionOf === "function" ? portionOf(recipe) : 1;
+  const g = (x) => Math.round(x * f * 10) / 10;
+  if (before.saltG != null && after.saltG != null) return { pct, text: `1人分の塩分 約${g(before.saltG)}g → 約${g(after.saltG)}g`, whole: true };
+  return { pct, text: `元のレシピ全体の、分量の分かる調味料で 約${before.totalSaltG}g → 約${after.totalSaltG}g`, whole: false };
 }
 const lowSaltLocked = () => typeof gatingOn === "function" && gatingOn() && !plusActive() && !inTrial();
 function renderLowSalt(recipe, canEdit, date = "") {
