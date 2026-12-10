@@ -4328,6 +4328,18 @@ div.source-note p { flex: 1 1 200px; margin: 0; font-size: 12px; line-height: 1.
 .servings-estimate summary { cursor: pointer; font-size: 12px; color: #5b7a4a; min-height: 32px; display: flex; align-items: center; }
 .servings-estimate .servings-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .servings-estimate .choice-button { min-height: 44px; flex: 1 1 0; background: #fff; }
+.servings-src { margin: 6px 0; font-size: 12.5px; color: var(--muted, #7a6a5a); }
+.servings-src summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
+.servings-src summary::-webkit-details-marker { display: none; }
+.servings-src-more { margin-left: auto; font-size: 12px; text-decoration: underline; }
+.servings-src-body { padding: 4px 0 8px; }
+.servings-src-h { margin: 4px 0; font-size: 12px; }
+.servings-src .servings-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.servings-src .choice-button { min-height: 44px; }
+.servings-src .choice-button:not([aria-pressed="true"]) { background: #fff; }
+.servings-src-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+.servings-src-links .text-button { min-height: 44px; }
+.servings-src.is-plain { margin: 6px 0; }
 .servings-manual { margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: #fff8ec; border: 1px solid #f1d3a2; font-size: 12.5px; line-height: 1.5; color: #7a4a10; }
 .detail-top-end { display: flex; align-items: center; gap: 6px; }
 .objection-button { flex: 0 0 auto; min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1.5px solid #f0a020; background: #fff1d6; color: #9a5b00; font-size: 13px; font-weight: 800; cursor: pointer; }

@@ -1201,8 +1201,11 @@
   }
   // レシピ一覧は先に届くことがあるので、親の在庫（そろい・優先順）が届いたら描き直す。
   function renderAll() { renderHome(); if (!rlState.withStock) queueRecipeList(); renderControls(); renderStage(); renderSources(); renderStages(); renderAdded(); renderLearn(); renderQueries(); renderCatalog(); }
+  // アプリの「🛠 みんなのレシピを直す」から来た時（#recipe=動画ID）：合言葉が入ったら、そのレシピの「材料・人数」を開く（1回だけ。2026-12-10。APP_MAP §52-14）。
+  let linkRecipe = (/^#recipe=([\w-]{11})$/.exec(location.hash) || [])[1] || "";
   async function load() {
     if (!token) return;
+    if (linkRecipe) { const id = linkRecipe; linkRecipe = ""; openRecipe(id, { ingredients: true }); }
     const my = session;
     status.textContent = "読み込んでいます…";
     // レシピ一覧・親の料理名・異議などは、上の2つ（集める・品ぞろえ）を待たずに最初から読み始める（速さ。2026-11-03）。
