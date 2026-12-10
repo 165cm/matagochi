@@ -2209,7 +2209,7 @@ function renderCooking() {
   ${canAnalyzeRecipe(recipe) ? `<p>${dailyButton("life-analyze", analyzingDate ? "作成中…" : "動画の説明文から下書きを作る",`data-date="${cookingDate}" ${analyzingDate ? "disabled" : ""}`)}</p>` : ""}
   ${slot?.recipe ? renderSourceNote(slot.recipe, !isViewer(), cookingDate) : ""}
   ${servingsUnknownBanner(recipe, !isViewer() && (!!slot?.recipe || state.recipes.some((x) => x.id === recipe.id)), slot?.recipe ? cookingDate : "")}
-  ${servingsManualNote(recipe)}
+  ${servingsSourceRow(recipe, !isViewer() && (!!slot?.recipe || state.recipes.some((x) => x.id === recipe.id)), slot?.recipe ? cookingDate : "")}
   ${renderLowSalt(recipe, !isViewer(), cookingDate)}
   ${ingredientsHead(recipe, servings, "")}${cook.ingredients}
   ${cook.steps}
@@ -4596,6 +4596,23 @@ function servingsManualNote(recipe) {
   if (!recipe || recipe.sourceServings == null || recipe.sourceServingsBy !== "manual") return "";
   return `<p class="servings-manual" role="note">✋ 元の人数は<b>手動で設定</b>（${recipe.sourceServings}人分）${tip("動画からは読み取れなかったので、この家庭で決めた人数です。違っていたら、画面の上の「⚡️ 異議あり」から知らせてください")}</p>`;
 }
+// 元のレシピの人数（登録済みの人数）を見せて、違っていたら直せる入口（2026-12-10 のユーザーの依頼。APP_MAP §52-14）。
+// 人数が分からないレシピは servingsUnknownBanner が受け持つ。
+// ・この家庭だけ直す（1〜8人分。§52-11 と同じ手動の印）
+// ・⚡️ 運営に知らせる（異議ありを「人数」を選んだ状態で開く。動画のあるレシピだけ）
+// ・🛠 みんなのレシピを直す（開発用の合言葉が入った端末＝運営の端末だけ。管理画面がそのレシピの「材料・人数」を開いた状態で開く）
+function servingsSourceRow(recipe, canEdit, date = "") {
+  const n = recipe?.sourceServings;
+  if (!recipe || n == null) return "";
+  const manual = recipe.sourceServingsBy === "manual";
+  const vid = typeof youtubeVideoId === "function" ? youtubeVideoId(recipe.videoUrl) : "";
+  const d = date ? ` data-date="${escapeAttr(date)}"` : "";
+  const pick = canEdit ? `<p class="servings-src-h">この家庭だけ直す</p><div class="servings-options" role="group" aria-label="元のレシピの人数">${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `<button type="button" class="choice-button" data-action="life-servings-set" data-recipe="${escapeAttr(recipe.id)}"${d} data-count="${k}" aria-pressed="${k === n}">${k}人分</button>`).join("")}</div>` : "";
+  const report = vid ? `<button type="button" class="text-button" data-action="life-obj-open" data-recipe="${escapeAttr(recipe.id)}"${d} data-category="servings">⚡️ 運営に知らせる</button>` : "";
+  const admin = vid && typeof devCode === "function" && devCode() ? `<a class="text-button" href="admin/catalog.html#recipe=${escapeAttr(vid)}" target="_blank" rel="noopener">🛠 みんなのレシピを直す（管理画面）</a>` : "";
+  if (!pick && !report && !admin) return `<p class="servings-src is-plain">👥 元のレシピは<b>${n}人分</b>${manual ? "（手動で設定）" : ""}</p>`;
+  return `<details class="servings-src"><summary>👥 元のレシピは<b>${n}人分</b>${manual ? "（手動で設定）" : ""}<span class="servings-src-more">違う？</span></summary><div class="servings-src-body">${pick}${report || admin ? `<div class="servings-src-links">${report}${admin}</div>` : ""}</div></details>`;
+}
 // レシピ全体への「⚡️ 異議あり」（construction2nd の問題の上のボタンをまねて、画面の上の段に置く）。動画のあるレシピだけ（運営が動画と見比べて直せるもの）。
 function objectionButton(recipe, date = "") {
   if (!recipe || typeof youtubeVideoId !== "function" || !youtubeVideoId(recipe.videoUrl)) return "";
@@ -4669,7 +4686,7 @@ function renderRecipeDetail() {
     ${fromSwap ? swapPickBar(r, swapCandidates().reuse) : actions}
     ${renderSourceNote(r, saved && edit)}
     ${servingsUnknownBanner(r, saved && edit)}
-    ${servingsManualNote(r)}
+    ${servingsSourceRow(r, saved && edit)}
     ${edit && saved && canRereadRecipe(r) && !r.steps?.length ? `<div class="reread-row is-empty"><p><b>作り方がまだありません</b>動画を見て読み取れます。</p><button type="button" class="primary-button" data-action="life-reread" data-recipe="${escapeAttr(r.id)}" ${rereadingId ? "disabled" : ""}>${rereadingId === r.id ? "動画を読んでいます…（最大2分）" : "🎬 動画から読み取る"}</button></div>` : ""}
     ${renderLowSalt(r, edit)}
     ${ingredientsHead(r, servings)}
