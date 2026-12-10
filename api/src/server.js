@@ -14,7 +14,7 @@ import { createCreatorDesk } from "./creators.js";
 import { createCreatorAuth } from "./creatorAuth.js";
 import { createTimecodeBook } from "./timecodes.js";
 import { createImageImporter } from "./imageImport.js";
-import { analyzeRecipeDescription, analyzeRecipeImages, analyzeRecipeVideo, analyzeStepTimes, matchStepsToChapters, matchStepsToTranscript, buildHybridRecipeSteps, writeCatchCopies, nameDishes, judgeDishPhoto, drawIllust, drawMenuBoard, checkMenuBoard, describeMenu, rewriteRecipeSteps } from "./analyzer.js";
+import { analyzeRecipeDescription, analyzeRecipeImages, analyzeRecipeVideo, analyzeStepTimes, matchStepsToChapters, matchStepsToTranscript, buildHybridRecipeSteps, writeCatchCopies, nameDishes, judgeDishPhoto, drawIllust, drawMenuBoard, checkMenuBoard, describeMenu, rewriteRecipeSteps, proposeLowSalt } from "./analyzer.js";
 import { fetchYouTubeTranscript, parseTranscriptText } from "./transcript.js";
 import { createSkillJudge } from "./skillPhoto.js";
 import { createVariantSearch } from "./variants.js";
@@ -39,6 +39,7 @@ import { canonicalYouTubeUrl, extractYouTubePlaylistId, extractYouTubeVideoId, f
 import { createHousekeeping } from "./housekeeping.js";
 import { createIllustDesk, ILLUST_YEN_PER_MONTH, ILLUST_YEN_PER_IMAGE } from "./illust.js";
 import { createMonthPages } from "./monthPage.js";
+import { createLowSaltDesk } from "./lowSalt.js";
 
 // 管理画面の一覧で、保存場所から同時に読む数（1件ずつだと数百件で数十秒かかるため。2026-11-03）。
 const ADMIN_READ_CONCURRENCY = 20;
@@ -94,6 +95,7 @@ export function createApp(env = process.env, deps = {}) {
   const popularBook = createPopularBook(recipeStore, { catalog, now: deps.now || Date.now, optedOut: () => creatorDesk.optedOut(), isTrend: (videoId) => trendBook.has(videoId), dishBook });
   // わたしの食卓レビューの色鉛筆イラスト（APP_MAP §82）。月の円の上限は取り込みの AI とは別（ILLUST_YEN_PER_MONTH・既定1,500円）。
   const monthPages = createMonthPages(recipeStore, { now: deps.now || Date.now });
+  const lowSaltDesk = createLowSaltDesk(recipeStore, { propose: deps.proposeLowSalt || (env.GOOGLE_CLOUD_PROJECT ? (r) => proposeLowSalt(r, env) : null), tickets, reserveBudget: () => catalog.reserveAnalysisBudget() });
   const illustDesk = createIllustDesk(recipeStore, { draw: deps.drawIllust || ((image, prompt) => drawIllust(image, prompt, env)), now: deps.now || Date.now,
     yenPerMonth: Number(env.ILLUST_YEN_PER_MONTH) >= 0 && env.ILLUST_YEN_PER_MONTH !== undefined && env.ILLUST_YEN_PER_MONTH !== "" ? Number(env.ILLUST_YEN_PER_MONTH) : ILLUST_YEN_PER_MONTH,
     yenPerImage: Number(env.ILLUST_YEN_PER_IMAGE) > 0 ? Number(env.ILLUST_YEN_PER_IMAGE) : ILLUST_YEN_PER_IMAGE });
@@ -213,6 +215,18 @@ export function createApp(env = process.env, deps = {}) {
   });
   app.get("/api/month-page/:id", (req, res) => { res.setHeader("Cache-Control", "public, max-age=60"); res.setHeader("X-Robots-Tag", "noindex"); send(res, monthPages.read(req.params.id)); });
   app.post("/api/month-page/stop", (req, res) => { res.setHeader("Cache-Control", "no-store"); send(res, monthPages.remove(req.body?.month, householdOf(req))); });
+  // 🧂 減塩版の案（APP_MAP §83）。同じ動画の答えは使い回す（回数を数えない）。AI を呼ぶ時だけ家庭の1日の上限の1回。
+  app.post("/api/low-salt", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const unlimited = unlimitedOf(req);
+    try {
+      const out = await lowSaltDesk.convert(req.body || {}, householdOf(req), { unlimited });
+      res.json({ ...out, tickets: out.cached ? null : await ticketsView(req) });
+    } catch (error) {
+      const { status, body } = toErrorResponse(error);
+      res.status(status).json(error.code === "daily_limit" ? { ...body, tickets: await ticketsView(req) } : body);
+    }
+  });
   app.post("/api/skill/photo", (req, res) => { res.setHeader("Cache-Control", "no-store"); send(res, skillJudge.judge(req.body || {}, householdOf(req))); });
   // 通知：鍵・登録（この先のお知らせも一緒に）・解除・テスト・定期実行（GitHub Actions が15分ごとに呼ぶ）
   app.get("/api/push/key", (req, res) => { res.setHeader("Cache-Control", "public, max-age=3600"); send(res, pushDesk.publicKey()); });

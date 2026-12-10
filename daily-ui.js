@@ -2132,8 +2132,12 @@ function cookingCheck(kind, index, recipe, servings) {
   return `<input type="checkbox" data-cooking-check="${escapeAttr(key)}" ${cookingProgress[key] ? "checked" : ""}>`;
 }
 // 作る画面とレシピの詳細で同じ：材料（タレはまとめて）・作り方（⏰タイマー・手順ごとの材料）・🍳 料理モード。
-function cookSections(recipe, servings) {
-  const amountOf = (x) => scaleIngredient(recipe, x, servings);
+// ings：見せる材料（🧂 減塩版の時は分量を変えた写し。APP_MAP §83）。変えた材料は「大さじ1と1/3（動画は大さじ2）」と元の分量も見せる。
+function cookSections(recipe, servings, ings = recipe.ingredients || []) {
+  const amountOf = (x) => {
+    const a = scaleIngredient(recipe, x, servings);
+    return x?.lowSaltFrom != null ? `🧂${a}（${recipe.videoUrl ? "動画" : "元"}は${scaleIngredient(recipe, { ...x, amount: x.lowSaltFrom }, servings)}）` : a;
+  };
   const steps = recipe.steps || [];
   // 覚えやすく書き直した手順があれば、それを表に（元の手順は各手順の下の「動画では」に。▶ はまとめた最初の元の手順の時刻。APP_MAP §49）。
   const guide = recipeGuide(recipe);
@@ -2164,7 +2168,7 @@ function cookSections(recipe, servings) {
     },
     videoId: recipe.embeddable === false ? "" : youtubeVideoId(recipe.videoUrl),
     shorts: /youtube\.com\/shorts\//i.test(recipe.videoUrl || ""),
-    ingredients: recipe.ingredients || [],
+    ingredients: ings,
     amountOf,
     photoHtml: dishTile(recipe, "cm-photo"),
     staple: Lifestyle.traits(recipe).staple,
@@ -2176,11 +2180,11 @@ function cookSections(recipe, servings) {
   // 最初の「下ごしらえ：」などの要点は太字に（覚える手がかり）。
   const guideKeyHtml = (text, gi) => { const m = String(text).match(/^([^：:。、]{1,10})[：:]\s*(.+)$/s); return m ? `<b class="guide-key">${escapeHtml(m[1])}</b>${CookMode.stepHtml(m[2], `${gi + 1}. ${m[1]}`)}` : CookMode.stepHtml(text, `${gi + 1}. ${String(text).slice(0, 12)}`); };
   const curTimes = recipeStepTimes(recipe);
-  const guideList = () => `<ol class="cooking-steps cook-list has-guide" data-steps-of="${escapeAttr(recipe.id)}">${guide.map((g, gi) => { const slotIdx = guideSlotOf(g, curTimes); return `<li><div class="cs-text"><span class="step-time-slot" data-guide-slot="${slotIdx}">${stepTimeButton(recipe, slotIdx)}</span>${guideKeyHtml(g.text, gi)}</div>${CookMode.usesHtml(g.text, recipe.ingredients || [], amountOf)}<details class="guide-src"${fixing ? " open" : ""}><summary>動画では：手順${g.from.map((j) => j + 1).join("・")}</summary><ol class="guide-orig">${g.from.map((j) => `<li value="${j + 1}">${stepTimeSlot(recipe, j)}${escapeHtml(steps[j])}</li>`).join("")}</ol></details></li>`; }).join("")}</ol>`;
+  const guideList = () => `<ol class="cooking-steps cook-list has-guide" data-steps-of="${escapeAttr(recipe.id)}">${guide.map((g, gi) => { const slotIdx = guideSlotOf(g, curTimes); return `<li><div class="cs-text"><span class="step-time-slot" data-guide-slot="${slotIdx}">${stepTimeButton(recipe, slotIdx)}</span>${guideKeyHtml(g.text, gi)}</div>${CookMode.usesHtml(g.text, ings, amountOf)}<details class="guide-src"${fixing ? " open" : ""}><summary>動画では：手順${g.from.map((j) => j + 1).join("・")}</summary><ol class="guide-orig">${g.from.map((j) => `<li value="${j + 1}">${stepTimeSlot(recipe, j)}${escapeHtml(steps[j])}</li>`).join("")}</ol></details></li>`; }).join("")}</ol>`;
   return {
-    ingredients: (recipe.ingredients || []).length ? CookMode.ingredientsHtml(recipe.ingredients, amountOf, "", { date: cookingDate, recipeId: recipe.id }) : '<p class="muted small">材料が登録されていません。</p>',
+    ingredients: ings.length ? CookMode.ingredientsHtml(ings, amountOf, "", { date: cookingDate, recipeId: recipe.id }) : '<p class="muted small">材料が登録されていません。</p>',
     steps: `<div class="cooking-steps-head"><h3>作り方 <small class="muted">${guide ? `<span class="guide-badge">✍ 覚えやすい手順${tip("動画の手順をAIが覚えやすくまとめました。数字（時間・温度・分量）は動画のまま。各手順の下の「動画では」で元の手順を見られます")}</span>${timed ? "・" : ""}` : ""}${timed ? "⏰でタイマー" : ""}${timecodeHintHtml(recipe, timed || guide ? "・" : "")}</small></h3>${steps.length ? '<div class="cook-mode-cta"><button type="button" class="primary-button cook-mode-open" data-cook-mode="open">🍳 料理モード</button><small>✋ 手をかざして進める</small></div>' : ""}</div>
-      ${steps.length ? `${guide ? guideList() : `<ol class="cooking-steps cook-list" data-steps-of="${escapeAttr(recipe.id)}">${steps.map((st, index) => `<li><div class="cs-text">${stepTimeSlot(recipe, index)}${CookMode.stepHtml(st, `${index + 1}. ${String(st).slice(0, 12)}`)}</div>${CookMode.usesHtml(st, recipe.ingredients || [], amountOf)}</li>`).join("")}</ol>`}${timeFixBar(recipe)}`
+      ${steps.length ? `${guide ? guideList() : `<ol class="cooking-steps cook-list" data-steps-of="${escapeAttr(recipe.id)}">${steps.map((st, index) => `<li><div class="cs-text">${stepTimeSlot(recipe, index)}${CookMode.stepHtml(st, `${index + 1}. ${String(st).slice(0, 12)}`)}</div>${CookMode.usesHtml(st, ings, amountOf)}</li>`).join("")}</ol>`}${timeFixBar(recipe)}`
         : '<p class="muted small">作り方がまだありません。動画から読み取ると、🍳 料理モードが使えます。</p>'}`,
   };
 }
@@ -2194,7 +2198,7 @@ function renderCooking() {
   if (!recipe)
     return `<section class="panel"><h2>料理を選び直してください</h2>${dailyButton("go-view", "献立へ戻る", 'data-view="plan"')}</section>`;
   const servings = slot?.servings || dailyProfile().servings;
-  const cook = cookSections(recipe, servings);
+  const cook = cookSections(recipe, servings, lowSaltIngredients(recipe));
   const meta = [`${servings}人分`, recipe.planning?.minutes ? `⏱ ${recipe.planning.minutes}分（炊飯は別）` : "時間は未確認", recipe.planning?.equipment?.length ? `器具：${recipe.planning.equipment.join("・")}` : ""].filter(Boolean).join(" · ");
   const primary = !isViewer() && slot?.status === "confirmed" && canRecordDate(cookingDate) ? dailyButton("life-cooked", "作った！", "", true) : !isViewer() && (!slot || slot.status === "removed") ? dailyButton("life-confirm-one", "この日の献立に確定", `data-date="${cookingDate}"`, true) : "";
   return `<section class="hero-card cooking-card"><div class="detail-top"><button type="button" class="text-button cooking-back" data-action="go-view" data-view="plan">‹ 献立へ戻る</button>${objectionButton(recipe, cookingDate)}</div><div class="cooking-head">${planThumb(recipe)}<div><p class="eyebrow">${formatDate(cookingDate)}（${weekdayLabel(cookingDate)}） · ${slot?.recipe ? "確定" : "提案中"}</p><h2>${escapeHtml(recipe.title)}</h2><p class="muted small">${escapeHtml(meta)}</p>${CookMode.supported() ? `<p class="wake-chip">🔆 画面つけっぱなし ${tip("作る画面の間は、スマホの画面が消えません")}</p>` : ""}</div></div>
@@ -2206,6 +2210,7 @@ function renderCooking() {
   ${slot?.recipe ? renderSourceNote(slot.recipe, !isViewer(), cookingDate) : ""}
   ${servingsUnknownBanner(recipe, !isViewer() && (!!slot?.recipe || state.recipes.some((x) => x.id === recipe.id)), slot?.recipe ? cookingDate : "")}
   ${servingsManualNote(recipe)}
+  ${renderLowSalt(recipe, !isViewer(), cookingDate)}
   ${ingredientsHead(recipe, servings, "")}${cook.ingredients}
   ${cook.steps}
   ${slot?.recipe ? renderSourceReload(slot.recipe, !isViewer(), cookingDate) : ""}
@@ -2922,6 +2927,7 @@ function handleDailyAction(action, data) {
   if (handleTalkAction(action, data)) return true;
   if (["life-ratio", "life-staple", "life-chain", "life-priority", "life-photo-retry", "life-type-share"].includes(action)) { if (handleCookTypeAction(action, data)) return true; saveState({ scheduleSync: false }); render(); return true; }
   if (viewerBlocked(action)) return true;
+  if (handleLowSaltAction(action, data)) return true;
   const before = dailyShopping();
   if (action === "life-review-saved") {
     reviewReturnDate = data.date;
@@ -4631,7 +4637,7 @@ function renderRecipeDetail() {
   if (!r) return `<section class="panel"><p>レシピが見つかりません。</p>${dailyButton("go-view", "レシピ一覧へ", 'data-view="collection"')}</section>`;
   const saved = !r.curated;
   const servings = dailyProfile().servings;
-  const cook = cookSections(r, servings);
+  const cook = cookSections(r, servings, lowSaltIngredients(r));
   const ratings = recipeRatings(r);
   const cycleLabel = (c) => CYCLE_CHOICES.find((x) => x.cycle === c)?.label || "";
   const meta = [r.planning?.minutes ? `⏱ ${r.planning.minutes}分` : "", r.planning?.equipment?.length ? r.planning.equipment.join("・") : "", r.author ? `@${r.author}` : "", saved ? r.source : "おすすめ"].filter(Boolean);
@@ -4665,6 +4671,7 @@ function renderRecipeDetail() {
     ${servingsUnknownBanner(r, saved && edit)}
     ${servingsManualNote(r)}
     ${edit && saved && canRereadRecipe(r) && !r.steps?.length ? `<div class="reread-row is-empty"><p><b>作り方がまだありません</b>動画を見て読み取れます。</p><button type="button" class="primary-button" data-action="life-reread" data-recipe="${escapeAttr(r.id)}" ${rereadingId ? "disabled" : ""}>${rereadingId === r.id ? "動画を読んでいます…（最大2分）" : "🎬 動画から読み取る"}</button></div>` : ""}
+    ${renderLowSalt(r, edit)}
     ${ingredientsHead(r, servings)}
     ${cook.ingredients}
     ${cook.steps}
@@ -4682,6 +4689,102 @@ function renderRecipeDetail() {
     <div class="yohaku-corner">${yohaku("wave")}</div>
     ${renderPlaceSheet(r)}
   </section>`;
+}
+// ----- 🧂 減塩版（プラスの機能。APP_MAP §83・2026-12-10） -----
+// 元のレシピは書きかえず、state.lowSalt[portionKey] に分量の差分だけ持つ（同期する）。AI の案 → だめなら決まった表（low-salt.js）。
+// 塩分の数字はアプリの計算（estimateRecipeNutrition）で、減らす前と後を比べる。
+let lowSaltBusy = "";
+const lowSaltOf = (recipe) => (recipe && typeof portionKey === "function" ? state.lowSalt?.[portionKey(recipe)] : null) || null;
+// 見せる材料：減塩版がオンで、いまの材料に当てはまる時だけ分量を変えた写し。
+function lowSaltIngredients(recipe) {
+  const v = lowSaltOf(recipe), ings = recipe?.ingredients || [];
+  return v?.on && typeof LowSalt !== "undefined" ? LowSalt.apply(ings, v) : ings;
+}
+// 塩分の比べ（1人分が出せればそれ、出せなければ分かっている分の合計）。減らないなら null。
+function lowSaltSummary(recipe, variant) {
+  if (typeof LowSalt === "undefined") return null;
+  const before = estimateRecipeNutrition(recipe);
+  const after = estimateRecipeNutrition({ ...recipe, ingredients: LowSalt.apply(recipe.ingredients || [], variant) });
+  if (!(after.totalSaltG < before.totalSaltG)) return null;
+  const pct = Math.round((1 - after.totalSaltG / before.totalSaltG) * 100);
+  // 1人分は、材料の一覧と同じ「食べる量」の倍率で（量×0.5 なら塩分も半分。Codex review #283）
+  const f = typeof portionOf === "function" ? portionOf(recipe) : 1;
+  const g = (x) => Math.round(x * f * 10) / 10;
+  if (before.saltG != null && after.saltG != null) return { pct, text: `1人分の塩分 約${g(before.saltG)}g → 約${g(after.saltG)}g`, whole: true };
+  return { pct, text: `元のレシピ全体の、分量の分かる調味料で 約${before.totalSaltG}g → 約${after.totalSaltG}g`, whole: false };
+}
+const lowSaltLocked = () => typeof gatingOn === "function" && gatingOn() && !plusActive() && !inTrial();
+function renderLowSalt(recipe, canEdit, date = "") {
+  if (!recipe || typeof LowSalt === "undefined" || !(recipe.ingredients || []).length) return "";
+  const v = lowSaltOf(recipe);
+  const live = v ? LowSalt.liveCount(recipe.ingredients, v) : 0;
+  const rid = `data-recipe="${escapeAttr(recipe.id)}"${date ? ` data-date="${escapeAttr(date)}"` : ""}`;
+  const busy = lowSaltBusy === recipe.id;
+  if (!v || !live) {
+    if (!canEdit) return "";
+    // 塩気の強い調味料（分量の分かるもの）がないレシピには出さない
+    if (!LowSalt.fromTable(recipe).changes.length) return "";
+    const locked = lowSaltLocked();
+    return `<div class="lowsalt-box is-offer"><button type="button" class="secondary-button" data-action="${locked ? "life-plus-open" : "life-lowsalt-make"}" ${locked ? 'data-from="low-salt"' : rid} ${busy ? "disabled" : ""}>${busy ? "減塩版を考えています…" : "🧂 減塩版にする"}</button><small><span class="plus-chip">✨プラス</span>${v && !live ? "作り方が変わったので、作り直せます" : "塩気の強い調味料を控えめに。補い方つき"}</small></div>`;
+  }
+  const sum = lowSaltSummary(recipe, v);
+  const toggle = canEdit ? `<button type="button" class="role-toggle lowsalt-toggle" data-action="life-lowsalt-toggle" ${rid} aria-pressed="${v.on}"><span><em class="lowsalt-name">🧂 減塩版${sum ? ` <b>−${sum.pct}%</b>` : ""}</em><small>${v.on ? (sum ? escapeHtml(sum.text) : `${live}つの調味料を控えめに`) : "いまは元の分量です"}</small></span><i aria-hidden="true"></i></button>` : v.on ? `<p class="lowsalt-title">🧂 減塩版の分量です${sum ? ` <b>−${sum.pct}%</b>` : ""}</p>` : "";
+  if (!v.on) return toggle ? `<div class="lowsalt-box">${toggle}</div>` : "";
+  const tips = v.tips?.length ? `<ul class="lowsalt-tips">${v.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : "";
+  return `<div class="lowsalt-box is-on">${toggle}${tips}<p class="muted small">🧂の付いた分量が、減らしたところです。塩分は材料からの目安です（製品や汁の残し方で変わります）。${canEdit ? ` <button type="button" class="text-button" data-action="life-lowsalt-make" ${rid} ${busy ? "disabled" : ""}>${busy ? "考えています…" : "作り直す"}</button>` : ""}</p></div>`;
+}
+function lowSaltTarget(id, date) {
+  const slot = date ? state.mealSlots?.[date]?.recipe : null;
+  if (slot?.id === id) return slot;
+  const d = detailRecipe();
+  if (d?.id === id) return d;
+  const day = date ? dailyPlan().find((x) => x.date === date) : null;
+  if (day?.candidate?.recipe?.id === id) return day.candidate.recipe;
+  return state.recipes.find((x) => x.id === id) || null;
+}
+// 減塩版を作る：AI（同じ動画なら保存した答え）→ 確かめて、減らないなら決まった表。表でも減らないなら作らない。
+async function makeLowSalt(recipe) {
+  const table = LowSalt.fromTable(recipe);
+  let pick = null, note = "";
+  const aiReady = !!API_BASE_URL && !(ticketState && !ticketState.unlimited && ticketState.day === limitToday() && ticketState.left < 1);
+  if (aiReady) {
+    try {
+      const response = await fetchWithTimeout(`${API_BASE_URL}/api/low-salt`, { method: "POST", headers: { "Content-Type": "application/json", ...ticketHeaders() }, body: JSON.stringify({ title: recipe.title || "", videoId: youtubeVideoId(recipe.videoUrl || "") || "", ingredients: (recipe.ingredients || []).map((x) => ({ name: x.name || "", amount: x.amount || "" })), steps: (recipe.steps || []).map(String) }) }, 70_000);
+      const data = await response.json().catch(() => ({}));
+      if (data.tickets) setTickets(data.tickets);
+      if (response.ok) {
+        const ai = LowSalt.fromAi(recipe, data);
+        const total = (v) => estimateRecipeNutrition({ ...recipe, ingredients: LowSalt.apply(recipe.ingredients || [], v) }).totalSaltG;
+        if (ai.changes.length && total(ai) < estimateRecipeNutrition(recipe).totalSaltG) pick = ai;
+      } else if (data.error?.code === "daily_limit") note = "今日の AI の回数を使い切ったので、決まった表で減らしました";
+    } catch {}
+  } else if (API_BASE_URL) note = "今日の AI の回数を使い切ったので、決まった表で減らしました";
+  if (!pick && table.changes.length) pick = table;
+  if (!pick) { showToast("減らせる調味料が見つかりませんでした（分量が書かれていないなど）"); return false; }
+  state.lowSalt = state.lowSalt || {};
+  state.lowSalt[portionKey(recipe)] = { on: true, changes: pick.changes, tips: pick.tips, source: pick.source, updatedAt: nowIso() };
+  trackDaily("low_salt_made", { source: pick.source });
+  showToast(note || "🧂 減塩版にしました。元の分量にもすぐ戻せます");
+  return true;
+}
+function handleLowSaltAction(action, data) {
+  if (action !== "life-lowsalt-make" && action !== "life-lowsalt-toggle") return false;
+  const recipe = lowSaltTarget(String(data.recipe || ""), String(data.date || ""));
+  if (!recipe || typeof LowSalt === "undefined") return true;
+  if (action === "life-lowsalt-toggle") {
+    const v = lowSaltOf(recipe);
+    if (!v) return true;
+    state.lowSalt[portionKey(recipe)] = { ...v, on: !v.on, updatedAt: nowIso() };
+    trackDaily("low_salt_toggled", { on: !v.on });
+    saveState(); render();
+    return true;
+  }
+  if (lowSaltLocked()) { if (typeof openPlus === "function") openPlus("low-salt"); render(); return true; }
+  if (lowSaltBusy) return true;
+  lowSaltBusy = recipe.id;
+  render();
+  makeLowSalt(recipe).then((made) => { if (made) saveState(); }).finally(() => { lowSaltBusy = ""; render(); });
+  return true;
 }
 // 運営が作り方を直した時の知らせ（APP_MAP §52-9）：入れ替えた時は7日だけ小さく。使う人が直していた時は「新しい作り方にする」。
 // 「🔄 最新の作り方を読み込む」（自動の判断が外れても、押せば確実に最新にする。2026-11-01）。動画のあるレシピだけ・閲覧者は出さない。

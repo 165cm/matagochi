@@ -27,6 +27,7 @@ API（Cloud Run: matagochi-api / Node + Express）  api/src/
 | `skills.js` | 料理のスキル（難しさ） |
 | `aisles.js` | 買い物の売り場の分類 |
 | `lifestyle.js` | **献立の決め方の中心**（`Lifestyle.propose`・理由・周期・旬・買い物リスト・常備品 `keeps`・わかってきたこと `insights`）。純粋な関数でテストしやすい |
+| `low-salt.js` | 🧂 減塩版の決まった表・AI の案の確かめ・分量の丸め（`LowSalt`。純粋な関数。APP_MAP §83） |
 | `profile-talk.js` `talk-ui.js` | わが家のごはん方針（質問・解釈・確認・版・献立の加点 `ProfileTalk`／その画面。APP_MAP §37） |
 | `daily-ui.js` | **画面の大部分**（今日・献立・買い物・作る・ふりかえり・レシピの詳細・まとめて評価・3日トレイとレシピカード・よはく `yohaku()`） |
 | `image-import.js` `playlist-import.js` | 画像・再生リストからの取り込み |
@@ -51,7 +52,7 @@ API（Cloud Run: matagochi-api / Node + Express）  api/src/
 
 - `state` 1つにまとめて `localStorage`（`matagochi-mvp-v1`）へ。写真は IndexedDB
 - 端末だけ（state の外）：`ripigochi-illust`（わたしの食卓レビューで作った色鉛筆の絵。新しい6枚まで）
-- 主な項目：`recipes`（保存したレシピ）・`mealSlots`（日付ごとの確定した献立）・`planOverrides`（入れ替え・自分で決めた一皿）・`evaluations`（作った記録と「また食べたい」周期 `familyRepeatCycles`）・`shoppingMarks`（買い物のチェック）・`foodProfile` / `householdProfile`（好み・器具・常備品 `pantry`）・`tasteProfile`（わが家のごはん方針。端末ごと・同期しない）・`family`・`requests`・`plus`・`trialFrom`
+- 主な項目：`recipes`（保存したレシピ）・`mealSlots`（日付ごとの確定した献立）・`planOverrides`（入れ替え・自分で決めた一皿）・`evaluations`（作った記録と「また食べたい」周期 `familyRepeatCycles`）・`shoppingMarks`（買い物のチェック）・`foodProfile` / `householdProfile`（好み・器具・常備品 `pantry`）・`tasteProfile`（わが家のごはん方針。端末ごと・同期しない）・`family`・`requests`・`plus`・`trialFrom`・`lowSalt`（🧂 減塩版。レシピごとの分量の差分）
 - 買い物の名前：買い物リストでは材料名を `Lifestyle.shoppingName` で「買う物の名前」にそろえる（長ネギ・ネギ → 長ねぎ。辞書は lifestyle.js `SHOP_NAMES`）。`itemPrefs[品] = { action: "sub"|"skip"|"clear", subText, always?, updatedAt }`（`always` はいつも代用・いつもパス。APP_MAP §79）
 - レシピの材料：`{ name, amount, category, group? }`（`group` はタレ・合わせ調味料の印 "A" "☆" "タレ" など）
 - 献立は日付ごとの3方向比較（前回そろった内容・端末・共有先）で統合し、同日競合は本人が選ぶ。`planDrafts`に候補の本体、端末の`sync.planBase`に比較元、`sync.conflicts`に未解決の両案。その他の共有項目は従来の`mergeMap`（`updatedAt`の新しい方）等で統合。取消は削除フラグ・比較元との差分で伝える（APP_MAP §59）
@@ -71,6 +72,7 @@ API（Cloud Run: matagochi-api / Node + Express）  api/src/
 | おすすめ | `/api/trends`・`/api/popular`（読み出すだけ）・`POST /api/trends/refresh`（定期実行：新着を集める＋1日1回の後片付け `housekeeping.js`。APP_MAP §39・§41） |
 | 意見・集計 | `POST /api/feedback`・`POST /api/usage`（管理：`/api/admin/*` は `RECIPE_ADMIN_TOKEN`） |
 | 月の食卓のページ | `POST /api/month-page`・`GET /api/month-page/:id`・`POST /api/month-page/stop`（`api/src/monthPage.js`・見るページは `m/`。APP_MAP §82） |
+| 減塩版 | `POST /api/low-salt`（材料の分量の差分と補い方を AI に。同じ動画の答えは使い回す・AI を呼ぶ時だけ1日の上限の1回。`api/src/lowSalt.js`・APP_MAP §83） |
 | わたしの食卓レビュー | `GET/POST /api/illust`（写真 → 色鉛筆のイラスト。お試し合計3枚・月の円の上限。`api/src/illust.js`・APP_MAP §82） |
 | その他 | `/api/skill/photo`・`/api/search/variants`・`/api/weekly/menu`（`WEEKLY_MENU=on` の時だけ）・`/api/recipes/*`・`/health` |
 

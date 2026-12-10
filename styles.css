@@ -5318,3 +5318,17 @@ body.has-sheet { overflow: hidden; }
 .tr-list b { display: block; font-size: 14px; overflow-wrap: anywhere; }
 .tr-list small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .tr-list .text-button { white-space: nowrap; min-height: 40px; display: inline-flex; align-items: center; }
+
+/* ----- 🧂 減塩版（APP_MAP §83） ----- */
+.lowsalt-box { display: grid; gap: 8px; margin: 10px 0 4px; }
+.lowsalt-box.is-offer { grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
+.lowsalt-box.is-offer small { color: var(--muted); font-size: 0.82rem; line-height: 1.4; }
+.lowsalt-box .plus-chip { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--surface-soft); border: 1px solid var(--line); color: var(--sage-dark); font-weight: 800; font-size: 0.75rem; }
+.lowsalt-name { font-style: normal; }
+.lowsalt-name b { margin-left: 4px; color: var(--sage-dark); }
+.lowsalt-box.is-on .lowsalt-toggle { border-color: var(--tomato); background: var(--surface-soft); }
+.lowsalt-tips { margin: 0; padding: 10px 14px; list-style: none; display: grid; gap: 4px; border-radius: 14px; background: var(--surface-soft); font-size: 0.9rem; }
+.lowsalt-box p.muted { margin: 0; }
+.lowsalt-title { margin: 0; font-weight: 800; }
+.lowsalt-title b { color: var(--sage-dark); }
+@media (max-width: 380px) { .lowsalt-box.is-offer { grid-template-columns: 1fr; } }

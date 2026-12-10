@@ -13,7 +13,7 @@ const SYNC_POLL_MS = 15_000;
 const SYNC_ROOM_ID_PATTERN = /^[a-f0-9]{64}$/;
 
 const defaultFamily = ["自分"];
-const APP_VERSION = "20261210-month-nav";
+const APP_VERSION = "20261210-low-salt";
 const emptyDraft = { sourceServings: null, servingsManual: false, catalog: null, title: "", videoUrl: "", source: "", author: "", mealType: "dinner", caption: "", note: "", stepTimes: [], stepTimesFrom: undefined };
 const defaultRepeatCycle = "weekly";
 const repeatOptions = [
@@ -55,6 +55,7 @@ const demoState = {
   itemPrefs: {},
   portion: 1,
   portionByRecipe: {},
+  lowSalt: {},
   pantryMeta: {},
   planLength: 3,
   onboarded: false,
@@ -393,6 +394,7 @@ function normalizeState(saved) {
     itemPrefs: normalizeItemPrefs(saved.itemPrefs),
     portion: normalizePortion(saved.portion),
     portionByRecipe: normalizePortionMap(saved.portionByRecipe),
+    lowSalt: normalizeLowSaltMap(saved.lowSalt),
     pantryMeta: normalizePantryMeta(saved.pantryMeta),
     planLength: Number(saved.planLength) === 7 ? 7 : 3,
     planOverrides: normalizePlanOverrides(saved.planOverrides),
@@ -568,6 +570,19 @@ function normalizePortionMap(map) {
   const out = {};
   for (const [k, v] of Object.entries(map && typeof map === "object" ? map : {})) {
     if (typeof k === "string" && k && Number.isFinite(Number(v))) out[k] = normalizePortion(v);
+  }
+  return out;
+}
+// 🧂 減塩版（APP_MAP §83）：キーは portionKey と同じ（動画 または レシピ）。元のレシピは書きかえず、分量の差分だけ持つ。
+function normalizeLowSaltMap(map) {
+  const out = {};
+  const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+  for (const [k, v] of Object.entries(map && typeof map === "object" ? map : {}).slice(0, 400)) {
+    if (typeof k !== "string" || !k || k.length > 80 || !v || typeof v !== "object") continue;
+    const changes = (Array.isArray(v.changes) ? v.changes : []).filter((c) => Number.isInteger(c?.i) && c.i >= 0 && c.i < 60 && typeof c.name === "string" && typeof c.from === "string" && typeof c.amount === "string").slice(0, 20)
+      .map((c) => ({ i: c.i, name: str(c.name, 40), from: str(c.from, 30), amount: str(c.amount, 30), ...(c.why ? { why: str(c.why, 30) } : {}) }));
+    if (!changes.length) continue;
+    out[k] = { on: v.on !== false, changes, tips: (Array.isArray(v.tips) ? v.tips : []).filter((t) => typeof t === "string").map((t) => t.slice(0, 60)).slice(0, 3), source: v.source === "ai" ? "ai" : "table", updatedAt: normalizeTimestamp(v.updatedAt) };
   }
   return out;
 }
@@ -818,6 +833,7 @@ function buildSyncPayload() {
     itemPrefs: state.itemPrefs || {},
     portion: normalizePortion(state.portion),
     portionByRecipe: state.portionByRecipe || {},
+    lowSalt: state.lowSalt || {},
     pantryMeta: state.pantryMeta || {},
     requests: state.requests || {},
     roles: state.roles || { members: {}, updatedAt: "" },
@@ -878,6 +894,8 @@ function mergeSyncPayloads(local, remote) {
     shoppingMarks: Lifestyle.mergeMap(local.shoppingMarks, remote.shoppingMarks),
     manualShopping: Lifestyle.mergeMap(local.manualShopping, remote.manualShopping),
     itemPrefs: Lifestyle.mergeMap(local.itemPrefs || {}, remote.itemPrefs || {}),
+    // 🧂 減塩版：レシピごとに、あとから変えた方（APP_MAP §83）
+    lowSalt: Lifestyle.mergeMap(local.lowSalt || {}, remote.lowSalt || {}),
     pantryMeta: Lifestyle.mergeMap(local.pantryMeta || {}, remote.pantryMeta || {}),
     requests: Lifestyle.mergeMap(local.requests, remote.requests),
     roles: (remote.roles?.updatedAt || "") > (local.roles?.updatedAt || "") ? remote.roles : local.roles,
@@ -941,6 +959,7 @@ function applySyncPayload(payload) {
   state.itemPrefs = normalizeItemPrefs(payload.itemPrefs || state.itemPrefs);
   if (payload.portion !== undefined) state.portion = normalizePortion(payload.portion);
   if (payload.portionByRecipe !== undefined) state.portionByRecipe = normalizePortionMap(payload.portionByRecipe);
+  if (payload.lowSalt !== undefined) state.lowSalt = normalizeLowSaltMap(payload.lowSalt);
   state.pantryMeta = normalizePantryMeta(payload.pantryMeta || state.pantryMeta);
   state.requests = normalizeRequests(payload.requests || state.requests);
   state.roles = normalizeRoles(payload.roles || state.roles);

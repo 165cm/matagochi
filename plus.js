@@ -78,8 +78,8 @@ function renderShoppingPeek() {
   return `<section class="shop-peek" aria-label="この先の買い物リスト（プラス）"><h3>🔒 この先${peek.days}日分の買い物</h3><p class="shop-peek-names">${shown.map(escapeHtml).join("・")}${peek.names.length > shown.length ? ` ほか${peek.names.length - shown.length}品` : ""}</p><p class="muted small">まとめて決めると、数量つきの1枚のリストに。使い回せる食材はまとめて買えます</p><button type="button" class="lock-plus" data-action="life-plus-open" data-from="shop">✨ まとめ買いはプラス</button></section>`;
 }
 // 案内の見出しと、プラスでできること（2026-11-15：見せ方は「考える回数」が主、「捨てる食材」が添え）
-const PLUS_FROM = { locked: "🗓 この先も、まとめて決める", shop: "🛒 まとめ買いのリスト", pause: "⏸ お休み週" };
-const PLUS_PERKS = [["🗓", "3日・5日分をまとめて決める"], ["🛒", "まとめ買いの買い物リスト"], ["🧺", "食材の使い回し"], ["⏸", "お休み週（自動で再開）"]];
+const PLUS_FROM = { locked: "🗓 この先も、まとめて決める", shop: "🛒 まとめ買いのリスト", pause: "⏸ お休み週", "low-salt": "🧂 ボタンひとつで減塩版" };
+const PLUS_PERKS = [["🗓", "3日・5日分をまとめて決める"], ["🛒", "まとめ買いの買い物リスト"], ["🧺", "食材の使い回し"], ["⏸", "お休み週（自動で再開）"], ["🧂", "ボタンひとつで減塩版"]];
 const PLUS_COPY = { main: "毎晩の「今日なに作ろう？」を、週1回に。", sub: "使い切れずに捨てる食材が、週に1つ減れば元がとれます。" };
 function openPlus(from) {
   if (!PLUS_FROM[from]) return;
