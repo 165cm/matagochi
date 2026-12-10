@@ -67,7 +67,30 @@
       // 行のどこを押しても元の動画へ
       list.append(el("li", { class: "mp-item-wrap", id: r.anchor }, [url ? el("a", { class: "mp-item is-link", href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": `${r.title}の動画を開く` }, kids) : el("div", { class: "mp-item" }, kids)]));
     }
-    main.replaceChildren(el("h1", { text: p.title }), el("p", { class: "mp-sub", text: `${plates}皿・${recipes.size}種類` }), cal, list);
+    main.replaceChildren(toolbar(p.title) || "", el("h1", { text: p.title }), el("p", { class: "mp-sub", text: `${plates}皿・${recipes.size}種類` }), cal, list);
+  }
+  // 上の帯：このページを送る・URL をコピー。ホーム画面のアプリの中で開いた時は「‹ アプリに戻る」（戻るボタンがなく詰むため。2026-12-10）
+  // アプリの中に重ねて見ている時（in=app・iframe）は、アプリの側に帯があるので出さない
+  function toolbar(title) {
+    const params = new URLSearchParams(location.search);
+    if (params.get("in") === "app" || window.top !== window) return null;
+    const url = `${location.origin}${location.pathname}?id=${params.get("id")}`;
+    const standalone = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+    const note = el("span", { class: "mp-note", role: "status" });
+    const say = (t) => { note.textContent = t; setTimeout(() => { note.textContent = ""; }, 4000); };
+    const box = el("input", { class: "mp-url", type: "text", readonly: "", value: url, "aria-label": "このページの URL" });
+    box.addEventListener("focus", () => box.select());
+    const copy = async () => {
+      try { await navigator.clipboard.writeText(url); say("📋 コピーしました"); return; } catch {}
+      try { box.focus(); box.select(); box.setSelectionRange(0, url.length); if (document.execCommand("copy")) { say("📋 コピーしました"); return; } } catch {}
+      box.hidden = false; box.focus(); box.select(); say("URL の欄を長押しして「コピー」を選んでください");
+    };
+    const share = el("button", { type: "button", class: "mp-btn mp-primary", text: "📤 このページを送る" });
+    share.addEventListener("click", async () => { try { if (navigator.share) { await navigator.share({ title, url }); return; } } catch (e) { if (e?.name === "AbortError") return; } copy(); });
+    const copyBtn = el("button", { type: "button", class: "mp-btn", text: "📋 URL をコピー" });
+    copyBtn.addEventListener("click", copy);
+    box.hidden = true;
+    return el("nav", { class: "mp-bar", "aria-label": "このページ" }, [standalone ? el("a", { class: "mp-btn", href: "../", text: "‹ アプリに戻る" }) : null, share, copyBtn, box, note]);
   }
   const id = new URLSearchParams(location.search).get("id") || "";
   if (!/^[A-Za-z0-9]{16}$/.test(id) || !API) { gone("ページが見つかりません。"); return; }

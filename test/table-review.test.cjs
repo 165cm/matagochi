@@ -155,5 +155,11 @@ test("the month page is a separate, unindexed page that only shows safe links an
   const src = fs.readFileSync(path.join(__dirname, "..", "table-review.js"), "utf8");
   assert.match(src, /pagePhotos: false/, "photos only when chosen");
   assert.doesNotMatch(src, /listText/, "no long list text is sent");
+  // 詰まない（2026-12-10）：アプリの中に重ねて見る・戻る・コピーできない時は URL の欄を選んで長押し
+  assert.match(src, /data-action="review-page-view"/); assert.match(src, /data-action="review-page-back">‹ 戻る/);
+  assert.match(src, /<iframe class="tr-viewer-frame"/);
+  assert.doesNotMatch(src, /<a class="tr-page-url"/, "the URL is not a link that leaves the app");
+  assert.match(src, /長押しして「コピー」/);
+  assert.match(js, /‹ アプリに戻る/); assert.match(js, /📤 このページを送る/); assert.match(js, /in"\) === "app"/);
   assert.match(src, /if \(photos && isDataPhoto\(e\.photo\)\)/, "your own photo wins only when you chose to include photos");
 });
