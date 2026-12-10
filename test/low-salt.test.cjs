@@ -110,3 +110,15 @@ test("low salt: the per-serving salt follows the 'amount to eat' setting like th
   assert.deepEqual(nums(half.text), nums(one.text).map((x) => Math.round(x * 5) / 10));
   assert.equal(half.pct, one.pct);
 });
+
+test("low salt: shown per person even when some salt is '少々' (2026-12-10 user); whole recipe only when servings are unknown", () => {
+  const run = setupApp();
+  run(`state.recipes=[${JSON.stringify(ginger)}]`);
+  const v = JSON.stringify(LowSalt.fromTable(ginger));
+  const sum = JSON.parse(run(`JSON.stringify(lowSaltSummary(state.recipes[0], ${v}))`));
+  assert.match(sum.text, /^1人分の塩分 約[\d.]+g → 約[\d.]+g（分量の分かる調味料だけ）$/);
+  assert.ok(sum.partial);
+  run("state.recipes[0].sourceServings=null");
+  const unknown = JSON.parse(run(`JSON.stringify(lowSaltSummary(state.recipes[0], ${v}))`));
+  assert.match(unknown.text, /何人分か分からないので、レシピ全体で/);
+});

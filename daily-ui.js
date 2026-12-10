@@ -4711,7 +4711,9 @@ function lowSaltSummary(recipe, variant) {
   const f = typeof portionOf === "function" ? portionOf(recipe) : 1;
   const g = (x) => Math.round(x * f * 10) / 10;
   if (before.saltG != null && after.saltG != null) return { pct, text: `1人分の塩分 約${g(before.saltG)}g → 約${g(after.saltG)}g`, whole: true };
-  return { pct, text: `元のレシピ全体の、分量の分かる調味料で 約${before.totalSaltG}g → 約${after.totalSaltG}g`, whole: false };
+  // 「少々」などで全部は分からない時も、人数が分かれば1人分で見せる（全体の合計は分かりにくい。2026-12-10 ユーザー）
+  if (before.partialSaltG != null && after.partialSaltG != null) return { pct, text: `1人分の塩分 約${g(before.partialSaltG)}g → 約${g(after.partialSaltG)}g（分量の分かる調味料だけ）`, whole: true, partial: true };
+  return { pct, text: `何人分か分からないので、レシピ全体で 約${before.totalSaltG}g → 約${after.totalSaltG}g`, whole: false };
 }
 const lowSaltLocked = () => typeof gatingOn === "function" && gatingOn() && !plusActive() && !inTrial();
 function renderLowSalt(recipe, canEdit, date = "") {
