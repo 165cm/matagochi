@@ -256,6 +256,7 @@ function closeTableReview() {
 }
 function renderTableReview() {
   if (!reviewView) return "";
+  if (reviewView.viewing) return renderReviewPageViewer();
   const { ps, period, s, cover, solo } = reviewData();
   const chips = ps.map((p) => `<button type="button" class="chip-button" data-action="review-period" data-period="${p.key}" aria-pressed="${p.key === period.key}">${escapeHtml(p.key === "month" ? "月" : p.chip)}</button>`).join("");
   const monthBar = period.key === "month" ? `<div class="month-nav tr-month"><button type="button" class="round-icon" data-action="review-month" data-delta="1" aria-label="前の月" ${(reviewView.monthBack || 0) >= reviewMonthMax() ? "disabled" : ""}>‹</button><strong>${escapeHtml(period.chip)}</strong><button type="button" class="round-icon" data-action="review-month" data-delta="-1" aria-label="次の月" ${reviewView.monthBack ? "" : "disabled"}>›</button></div>
@@ -311,8 +312,9 @@ function renderReviewPage(period) {
       <button type="button" class="primary-button" data-action="review-page-make" ${busy ? "disabled" : ""}>${busy ? "作っています…" : "🌐 ページを作る"}</button></div>`;
   }
   const url = reviewPageUrl(page.id);
-  return `<div class="tr-page"><p class="tr-page-title">🌐 公開中のページ${page.photos ? "（写真あり）" : ""}</p><a class="tr-page-url" href="${escapeAttr(url)}" target="_blank" rel="noopener">${escapeHtml(url)}</a>
-    <div class="tr-actions"><button type="button" class="primary-button" data-action="review-page-share">📤 URL を送る</button><button type="button" class="secondary-button" data-action="review-page-make" ${busy ? "disabled" : ""}>${busy ? "更新しています…" : "🔄 最新にする"}</button><button type="button" class="text-button" data-action="review-page-stop" ${busy ? "disabled" : ""}>公開をやめる</button></div>
+  return `<div class="tr-page"><p class="tr-page-title">🌐 公開中のページ${page.photos ? "（写真あり）" : ""}</p><input id="tr-page-url" class="tr-page-url" type="text" readonly value="${escapeAttr(url)}" aria-label="ページの URL" data-action="review-page-select">
+    <div class="tr-actions"><button type="button" class="primary-button" data-action="review-page-share">📤 URL を送る</button><button type="button" class="secondary-button" data-action="review-page-copy">📋 コピー</button><button type="button" class="secondary-button" data-action="review-page-view">👀 ページを見る</button></div>
+    <div class="tr-actions"><button type="button" class="secondary-button" data-action="review-page-make" ${busy ? "disabled" : ""}>${busy ? "更新しています…" : "🔄 最新にする"}</button><button type="button" class="text-button" data-action="review-page-stop" ${busy ? "disabled" : ""}>公開をやめる</button></div>
     <label class="tr-name"><input type="checkbox" data-action="review-page-photos" ${reviewView.pagePhotos ? "checked" : ""}> 📷 自分で撮った写真ものせる（「最新にする」で反映）</label></div>`;
 }
 // 家族の評価（次に食べたい頃の種類だけ。名前は送らない。2026-12-10 のユーザーの判断）
@@ -374,7 +376,25 @@ async function shareReviewPage() {
   if (!page) return;
   const url = reviewPageUrl(page.id);
   try { if (navigator.share) { await navigator.share({ title: period.title, text: `${period.title} 🍳`, url }); return; } } catch (error) { if (error?.name === "AbortError") return; }
-  navigator.clipboard?.writeText(url).then(() => showToast("📋 URL をコピーしました"), () => showToast("コピーできませんでした"));
+  copyReviewPageUrl();
+}
+// URL のコピー：クリップボード → 選んでコピー（古い端末）→ どちらもだめなら、URL の欄を選んだ状態にして「長押しでコピー」（2026-12-10：コピーできずに詰む）
+async function copyReviewPageUrl() {
+  const page = reviewPageOf(reviewData().period);
+  if (!page) return;
+  const url = reviewPageUrl(page.id);
+  try { await navigator.clipboard.writeText(url); showToast("📋 URL をコピーしました"); return; } catch {}
+  const box = document.getElementById("tr-page-url");
+  try { box?.focus(); box?.select(); box?.setSelectionRange?.(0, url.length); if (document.execCommand?.("copy")) { showToast("📋 URL をコピーしました"); return; } } catch {}
+  showToast("URL の欄を長押しして「コピー」を選んでください");
+}
+// 👀 ページを見る：アプリの中に重ねて開く（ホーム画面のアプリでは、ページへ移ると戻るボタンがなく詰むため。2026-12-10）
+function renderReviewPageViewer() {
+  const page = reviewPageOf(reviewData().period);
+  if (!page) { reviewView.viewing = false; return renderTableReview(); }
+  const url = reviewPageUrl(page.id);
+  return `<div class="tr-viewer" role="dialog" aria-modal="true" aria-label="公開中のページ"><header class="tr-viewer-bar"><button type="button" class="secondary-button" data-action="review-page-back">‹ 戻る</button><span>公開中のページ</span><button type="button" class="primary-button" data-action="review-page-share">📤 送る</button></header>
+    <iframe class="tr-viewer-frame" src="${escapeAttr(`${url}&in=app`)}" title="公開中のページ" referrerpolicy="no-referrer"></iframe></div>`;
 }
 // 📅 カレンダーの形：画像のプレビュー・共有・専用ページと、作ったレシピの一覧
 function renderReviewCalendar(period, s) {
@@ -586,6 +606,10 @@ function handleTableReviewAction(action, data) {
   if (action === "review-page-make") { makeReviewPage(); return true; }
   if (action === "review-page-stop") { stopReviewPage(); return true; }
   if (action === "review-page-share") { shareReviewPage(); return true; }
+  if (action === "review-page-copy") { copyReviewPageUrl(); return true; }
+  if (action === "review-page-select") { try { document.getElementById("tr-page-url")?.select(); } catch {} return true; }
+  if (action === "review-page-view") { reviewView.viewing = true; render(); return true; }
+  if (action === "review-page-back") { reviewView.viewing = false; render(); return true; }
   if (action === "review-page-photos") { reviewView.pagePhotos = !reviewView.pagePhotos; render(); return true; }
   if (action === "review-cal-art") { reviewView.calArt = data.art === "art" ? "art" : "photo"; render(); return true; }
   if (action === "review-cover") { reviewView.cover = data.id; reviewView.error = ""; render(); return true; }
@@ -601,4 +625,4 @@ function handleTableReviewAction(action, data) {
   return false;
 }
 // Esc で閉じる（開いている時だけ）
-if (typeof document !== "undefined") document.addEventListener?.("keydown", (ev) => { if (ev.key === "Escape" && reviewView) { closeTableReview(); render(); } });
+if (typeof document !== "undefined") document.addEventListener?.("keydown", (ev) => { if (ev.key === "Escape" && reviewView) { if (reviewView.viewing) reviewView.viewing = false; else closeTableReview(); render(); } });

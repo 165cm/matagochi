@@ -4,6 +4,13 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Hiragi
 a { color: var(--accent); }
 .mp { max-width: 960px; margin: 0 auto; padding: 24px 12px 32px; }
 .mp-wait, .mp-gone { text-align: center; color: var(--muted); padding: 64px 16px; }
+.mp-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 0 0 16px; }
+.mp-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 700; font-size: 14px; text-decoration: none; cursor: pointer; }
+.mp-primary { background: #ee6a4c; border-color: #ee6a4c; color: #fff; }
+.mp-url { flex: 1 1 100%; min-height: 44px; padding: 8px 10px; font: inherit; font-size: 13px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
+.mp-url[hidden] { display: none; }
+.mp-note { flex: 1 1 100%; text-align: center; font-size: 13px; color: var(--muted); min-height: 0; }
+.mp-note:empty { display: none; }
 .mp h1 { margin: 0; text-align: center; font-size: clamp(24px, 6vw, 36px); }
 .mp-sub { margin: 4px 0 20px; text-align: center; color: var(--muted); }
 .mp-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
