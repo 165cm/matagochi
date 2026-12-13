@@ -13,7 +13,7 @@ const SYNC_POLL_MS = 15_000;
 const SYNC_ROOM_ID_PATTERN = /^[a-f0-9]{64}$/;
 
 const defaultFamily = ["自分"];
-const APP_VERSION = "20261210-servings-source";
+const APP_VERSION = "20261213-shop-extras";
 const emptyDraft = { sourceServings: null, servingsManual: false, catalog: null, title: "", videoUrl: "", source: "", author: "", mealType: "dinner", caption: "", note: "", stepTimes: [], stepTimesFrom: undefined };
 const defaultRepeatCycle = "weekly";
 const repeatOptions = [
@@ -52,6 +52,7 @@ const demoState = {
   planDrafts: {},
   shoppingMarks: {},
   manualShopping: {},
+  shopExtras: {},
   itemPrefs: {},
   portion: 1,
   portionByRecipe: {},
@@ -391,6 +392,7 @@ function normalizeState(saved) {
     planDrafts: normalizePlanDrafts(saved.planDrafts, saved.tombstones?.recipes),
     shoppingMarks: normalizeShoppingMarks(saved.shoppingMarks),
     manualShopping: normalizeManualShopping(saved.manualShopping),
+    shopExtras: normalizeShopExtras(saved.shopExtras),
     itemPrefs: normalizeItemPrefs(saved.itemPrefs),
     portion: normalizePortion(saved.portion),
     portionByRecipe: normalizePortionMap(saved.portionByRecipe),
@@ -513,6 +515,32 @@ function normalizePantryMeta(raw) {
 }
 function normalizeManualShopping(raw) {
   return Object.fromEntries(Object.entries(raw || {}).filter(([k,v])=>k.startsWith('manual-') && v && typeof v.name==='string').map(([k,v])=>[k,{name:v.name.slice(0,100),amount:String(v.amount||'').slice(0,80),deleted:!!v.deleted,updatedAt:normalizeTimestamp(v.updatedAt)}]));
+}
+
+// 🛒 もう一品（APP_MAP §84）。レシピは写し（献立の枠と同じ）。古すぎる・消した印の古いものは、ここで捨てる。
+function normalizeShopExtras(raw) {
+  const out = {};
+  const old = new Date(Date.now() - 60 * 86400000).toISOString();
+  for (const [k, v] of Object.entries(raw && typeof raw === "object" ? raw : {})) {
+    if (!/^extra-[\w-]{1,60}$/.test(k) || !v || typeof v !== "object") continue;
+    const updatedAt = normalizeTimestamp(v.updatedAt);
+    if (updatedAt && updatedAt < old) continue;
+    if (v.deleted) { out[k] = { deleted: true, updatedAt }; continue; }
+    const r = v.recipe;
+    if (!r || typeof r !== "object" || typeof r.id !== "string" || typeof r.title !== "string" || !Array.isArray(r.ingredients)) continue;
+    const ts = (x) => (typeof x === "string" && x ? normalizeTimestamp(x) : "");
+    const servings = Number(v.servings);
+    out[k] = {
+      recipe: { ...r, ingredients: r.ingredients.filter((i) => i && typeof i.name === "string") },
+      servings: Number.isFinite(servings) && servings > 0 && servings <= 20 ? servings : undefined,
+      addedAt: ts(v.addedAt) || updatedAt,
+      updatedAt,
+      ...(ts(v.boughtAt) ? { boughtAt: ts(v.boughtAt) } : {}),
+      ...(ts(v.cookedAt) ? { cookedAt: ts(v.cookedAt) } : {}),
+    };
+    if (out[k].servings === undefined) delete out[k].servings;
+  }
+  return out;
 }
 
 function normalizeShopping(shopping) {
@@ -830,6 +858,7 @@ function buildSyncPayload() {
     planDrafts: state.planDrafts || {},
     shoppingMarks: state.shoppingMarks,
     manualShopping: state.manualShopping,
+    shopExtras: state.shopExtras || {},
     itemPrefs: state.itemPrefs || {},
     portion: normalizePortion(state.portion),
     portionByRecipe: state.portionByRecipe || {},
@@ -893,6 +922,7 @@ function mergeSyncPayloads(local, remote) {
     mealSlots: Lifestyle.mergeMap(local.mealSlots, remote.mealSlots),
     shoppingMarks: Lifestyle.mergeMap(local.shoppingMarks, remote.shoppingMarks),
     manualShopping: Lifestyle.mergeMap(local.manualShopping, remote.manualShopping),
+    shopExtras: Lifestyle.mergeMap(local.shopExtras || {}, remote.shopExtras || {}),
     itemPrefs: Lifestyle.mergeMap(local.itemPrefs || {}, remote.itemPrefs || {}),
     // 🧂 減塩版：レシピごとに、あとから変えた方（APP_MAP §83）
     lowSalt: Lifestyle.mergeMap(local.lowSalt || {}, remote.lowSalt || {}),
@@ -956,6 +986,7 @@ function applySyncPayload(payload) {
   state.planDrafts = normalizePlanDrafts(payload.planDrafts, payload.tombstones?.recipes);
   state.shoppingMarks = normalizeShoppingMarks(payload.shoppingMarks || state.shoppingMarks);
   state.manualShopping = normalizeManualShopping(payload.manualShopping || state.manualShopping);
+  if (payload.shopExtras !== undefined) state.shopExtras = normalizeShopExtras(payload.shopExtras);
   state.itemPrefs = normalizeItemPrefs(payload.itemPrefs || state.itemPrefs);
   if (payload.portion !== undefined) state.portion = normalizePortion(payload.portion);
   if (payload.portionByRecipe !== undefined) state.portionByRecipe = normalizePortionMap(payload.portionByRecipe);
@@ -1525,6 +1556,8 @@ function renderView() {
   // Google側の画面が開いている間は元のiframeを壊さない。
   if (typeof googleAuthPending === "function" && googleAuthPending() && state.view === "settings") return;
   cancelAutoAdvance();
+  // 🛒 もう一品を選ぶのは、レシピタブ・レシピの画面の間だけ（APP_MAP §84）。
+  if (typeof extraPick !== "undefined" && extraPick && !["collection", "recipe"].includes(state.view)) extraPick = false;
   if (typeof authTransferPage === "function" && authTransferPage()) {
     document.body.classList.remove("is-onboarding");
     document.querySelector("#app").innerHTML = `<section class="panel"><h2>ホーム画面版へログインを引き継ぐ</h2><p>SafariでGoogleログインした後、使い切りコードをホーム画面版に貼り付けます。</p></section>${renderAccountPanel() || (authLoaded ? '<p>ログインの準備ができませんでした。通信を確かめて、もう一度お試しください。</p><button type="button" class="secondary-button" data-action="auth-load-retry">もう一度読み込む</button>' : '<p>ログインの準備をしています…</p>')}`;
@@ -1931,6 +1964,7 @@ function renderCollection() {
   const tab = (id, label, count) => `<button class="chip-tab" type="button" role="tab" aria-selected="${recipeTab === id || (id === "saved" && recipeTab === "folders")}" aria-pressed="${recipeTab === id || (id === "saved" && recipeTab === "folders")}" data-action="life-recipe-tab" data-tab="${id}">${label}${count ? ` <small>${count}</small>` : ""}</button>`;
   const head = `${isViewer() ? '<p class="page-hint">食べたいのは🙋で送ろう</p>' : `<div class="page-actions"><button type="button" class="round-icon round-add" data-action="go-view" data-view="register" aria-label="レシピを追加する"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>`}
     <label class="search-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="recipe-search" type="search" placeholder="料理名・材料・投稿者で探す" aria-label="レシピを探す" value="${escapeAttr(state.searchText)}"></label>
+    ${typeof renderExtraPickBar === "function" ? renderExtraPickBar() : ""}
     ${renderStarterHint()}
     <div class="recipe-tabs" role="tablist" aria-label="表示するレシピ">${showStarters() ? tab("starter", "おすすめ") : ""}${book ? tab("book", "🃏 図鑑", `${book.got}/${book.target}`) : ""}${tab("saved", mineLabel(), state.recipes.length)}</div>`;
   if (recipeTab === "book" && !query && book) return `${head}${renderCardBookInline()}${trayFlipId ? renderCardFlipModal() : ""}`;
@@ -4081,6 +4115,7 @@ function resetAllUserData() {
   state.draftThumbnailUrl = "";
   Object.keys(state.mealSlots || {}).forEach(date=>state.mealSlots[date]={date,status:'removed',updatedAt:deletedAt});
   Object.keys(state.manualShopping || {}).forEach(id=>state.manualShopping[id]={...state.manualShopping[id],deleted:true,updatedAt:deletedAt});
+  Object.keys(state.shopExtras || {}).forEach(id=>state.shopExtras[id]={...state.shopExtras[id],deleted:true,updatedAt:deletedAt});
   state.shoppingMarks = {};
   state.planOverrides = {};
   state.shopping = { week: "", checked: {} };

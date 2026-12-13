@@ -676,6 +676,7 @@ function handleRoundAction(action, data) {
         };
       }
     }
+    if (typeof markExtrasBought === "function") markExtrasBought(stamp);
     state.round = { ...state.round, status: "done", updatedAt: stamp };
     showToast(unbought.length ? `残りの${unbought.length}品は次回へ引き継ぎました。買い物を完了しました。` : "おつかれさま！ 今回の買い物を完了しました。");
   } else return false;
@@ -1013,6 +1014,8 @@ function handleRhythmAction(action, data) {
     if (state.shopDone?.[data.key]) {
       const stamp = nowIso();
       const next = { ...state.shopDone };
+      // 🛒 もう一品：その回に買った印も外す（APP_MAP §84）。
+      if (typeof unmarkExtrasBought === "function") unmarkExtrasBought(next[data.key], stamp);
       delete next[data.key];
       state.shopDone = next;
       // 戻した記録を残す（同期で相手の端末の「完了」が戻ってこないように）。
@@ -1043,6 +1046,8 @@ function handleRhythmAction(action, data) {
         };
       }
     }
+    // 🛒 もう一品：今のリストに入っていた品に、買った日時をつける（APP_MAP §84）。
+    if (typeof markExtrasBought === "function") markExtrasBought(stamp);
     const keys = [data.key];
     if (typeof shopCombineNext !== "undefined" && shopCombineNext) {
       const sb = typeof shopBlocks === "function" ? shopBlocks() : null;

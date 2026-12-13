@@ -573,6 +573,122 @@ function renderTripMeals(meals = tripMeals()) {
   return `<section class="trip-meals" aria-label="この買い物で作るごはん"><p class="trip-range"><b>${range}</b> ${meals.length}食分</p><div class="trip-row">${meals.map((m) => `<button type="button" class="trip-meal" data-action="life-cook" data-date="${m.date}" aria-label="${escapeAttr(`${formatDate(m.date)} ${m.recipe.title}`)}">${dishTile(m.recipe)}<small>${WD[new Date(m.date + "T12:00:00").getDay()]}</small></button>`).join("")}</div></section>`;
 }
 
+// ----- 🛒 もう一品（2026-12-13 のユーザーの依頼。APP_MAP §84） -----
+// 決めた献立のほかに作りたい品（作り置き・お弁当・おやつなど）を、日を決めずに「この買い物のついで」として足す。
+// state.shopExtras[id] = { recipe（写し）, servings, addedAt, updatedAt, boughtAt?, cookedAt?, deleted? }（同期は新しいほう）。
+// 買っていない品は今の買い物リストへ。買い物を終えると boughtAt がつき、作った・外すまで（買ってから14日まで）カードに残る。
+const EXTRA_MAX = 3;
+const EXTRA_KEEP_DAYS = 14;
+let extraPick = false; // 買い物タブの「＋ もう一品」から、レシピを選んでいるところ
+function activeExtras() {
+  const keepFrom = addDays(today(), -EXTRA_KEEP_DAYS);
+  return Object.entries(state.shopExtras || {})
+    .filter(([, x]) => x && !x.deleted && !x.cookedAt && x.recipe && (!x.boughtAt || x.boughtAt.slice(0, 10) >= keepFrom))
+    .map(([id, x]) => ({ id, ...x }))
+    .sort((a, b) => String(a.addedAt || "").localeCompare(String(b.addedAt || "")));
+}
+function unboughtExtras() {
+  return activeExtras().filter((x) => !x.boughtAt);
+}
+// 今見ている買い物のページに、まだ買っていない「もう一品」を出すか（手入力の「買い足す」と同じ決まり：manualForActivePage）。
+function extrasPageOn() {
+  if (!rhythmOn()) return true;
+  const sb = shopBlocks();
+  const active = activeShopBlock();
+  if (!sb || !active) return true;
+  if (active.end < today()) return false;
+  const doneAt = state.shopDone?.[active.key] || "";
+  if (doneAt && sb.current?.key === active.key && sb.next && blockStatus(sb.next) === "decided") return false;
+  return true;
+}
+// Lifestyle.shopping に渡す形。doneAt：買い物済みのページでは、その回に買った品も入れる。
+function extrasForShopping(doneAt = "") {
+  return activeExtras()
+    .filter((x) => (!x.boughtAt && extrasPageOn()) || (doneAt && x.boughtAt === doneAt))
+    .map((x) => ({ id: x.id, recipe: x.recipe, servings: x.servings || dailyProfile().servings }));
+}
+// 買い物を終えた時（household.js）：今の買い物リストに入っていた「もう一品」に、買った日時をつける。
+function markExtrasBought(stamp) {
+  if (!extrasPageOn()) return;
+  for (const x of unboughtExtras()) state.shopExtras[x.id] = { ...state.shopExtras[x.id], boughtAt: stamp, updatedAt: stamp };
+}
+// 「買い物前に戻す」：その回に買った印を外す。
+function unmarkExtrasBought(doneAt, stamp) {
+  if (!doneAt) return;
+  for (const [id, x] of Object.entries(state.shopExtras || {})) {
+    if (x?.boughtAt === doneAt) { const next = { ...x, updatedAt: stamp }; delete next.boughtAt; state.shopExtras[id] = next; }
+  }
+}
+function addShopExtra(r) {
+  if (!r || isViewer()) return false;
+  if (unboughtExtras().length >= EXTRA_MAX) { showToast(`もう一品は、1回の買い物に${EXTRA_MAX}品までです`); return false; }
+  if (unboughtExtras().some((x) => sameRecipe(x.recipe, r))) { showToast(`「${r.title}」は、もう買い物に入っています`); return false; }
+  const recipe = r.discover ? saveOwnRecipe(r) : r;
+  const before = dailyShopping();
+  const at = nowIso();
+  state.shopExtras = state.shopExtras || {};
+  state.shopExtras[generateId("extra-")] = { recipe: clone(recipe), servings: dailyProfile().servings, addedAt: at, updatedAt: at };
+  changedShopping(before);
+  trackDaily("shop_extra_added");
+  const left = EXTRA_MAX - unboughtExtras().length;
+  showToast(`「${recipe.title}」の材料を買い物に足しました${left ? `（あと${left}品まで）` : ""}`);
+  return true;
+}
+function renderShopExtras(ctx) {
+  const shown = activeExtras().filter((x) => (!x.boughtAt && extrasPageOn()) || (ctx.doneAt && x.boughtAt === ctx.doneAt));
+  const canAdd = !isViewer() && extrasPageOn() && unboughtExtras().length < EXTRA_MAX;
+  if (!shown.length && !canAdd) return "";
+  const tiles = shown.map((x) => `<div class="extra-item"><button type="button" class="extra-open" data-action="life-extra-open" data-id="${escapeAttr(x.id)}" aria-label="${escapeAttr(`${x.recipe.title}の作り方`)}">${dishTile(x.recipe)}<span><b>${escapeHtml(x.recipe.title)}</b><small>${x.boughtAt ? "買ってある" : "材料をリストに入れました"}</small></span></button>${isViewer() ? "" : x.boughtAt
+    ? `<button type="button" class="text-button extra-done" data-action="life-extra-cooked" data-id="${escapeAttr(x.id)}">✓ 作った</button>`
+    : `<button type="button" class="shop-row-btn extra-del" data-action="life-extra-remove" data-id="${escapeAttr(x.id)}" aria-label="${escapeAttr(x.recipe.title)}を外す">✕</button>`}</div>`).join("");
+  const left = EXTRA_MAX - unboughtExtras().length;
+  const add = canAdd ? `<button type="button" class="text-button extra-add" data-action="life-extra-pick">＋ もう一品、買い物に足す <small>あと${left}品</small></button>` : "";
+  return `<div class="shop-extras" aria-label="もう一品">${shown.length ? `<p class="extra-head">＋ もう一品 <small>日は決めずに、この買い物のついでに</small></p>${tiles}` : ""}${add}</div>`;
+}
+// レシピタブの上：「もう一品」を選んでいる時の帯。
+function renderExtraPickBar() {
+  if (!extraPick || isViewer()) return "";
+  return `<div class="extra-pick-bar" role="status"><p>🛒 <b>買い物に足す一品</b>を選んでください <small>あと${EXTRA_MAX - unboughtExtras().length}品</small></p><button type="button" class="text-button" data-action="life-extra-pick-cancel">やめる</button></div>`;
+}
+function handleShopExtraAction(action, data) {
+  if (action === "life-extra-pick") {
+    if (isViewer()) return true;
+    if (unboughtExtras().length >= EXTRA_MAX) { showToast(`もう一品は、1回の買い物に${EXTRA_MAX}品までです`); render(); return true; }
+    extraPick = true; state.view = "collection";
+    if (typeof recipeTab !== "undefined" && recipeTab === "book") recipeTab = showStarters() ? "starter" : "saved";
+    render(); globalThis.scrollTo?.(0, 0); return true;
+  }
+  if (action === "life-extra-pick-cancel") { extraPick = false; state.view = "shopping"; render(); return true; }
+  if (action === "life-extra-add") {
+    const r = detailRecipe();
+    if (r && r.id === data.recipe && addShopExtra(r)) { extraPick = false; placeRecipeId = ""; state.view = "shopping"; saveState(); render(); globalThis.scrollTo?.(0, 0); }
+    else render();
+    return true;
+  }
+  if (action === "life-extra-open") {
+    const x = state.shopExtras?.[data.id];
+    if (!x?.recipe) return true;
+    const own = recipeById(x.recipe.id) || Lifestyle.curated.find((r) => r.id === x.recipe.id);
+    if (!own) linkedRecipe = clone(x.recipe);
+    recipeDetailId = x.recipe.id; state.view = "recipe";
+    render(); globalThis.scrollTo?.(0, 0); return true;
+  }
+  if (isViewer()) return false;
+  if (action === "life-extra-remove" && state.shopExtras?.[data.id]) {
+    const before = dailyShopping();
+    state.shopExtras[data.id] = { ...state.shopExtras[data.id], deleted: true, updatedAt: nowIso() };
+    changedShopping(before);
+    showToast(`「${state.shopExtras[data.id].recipe?.title || ""}」を買い物から外しました`);
+    saveState(); render(); return true;
+  }
+  if (action === "life-extra-cooked" && state.shopExtras?.[data.id]) {
+    state.shopExtras[data.id] = { ...state.shopExtras[data.id], cookedAt: nowIso(), updatedAt: nowIso() };
+    showToast("おつかれさま！");
+    saveState(); render(); return true;
+  }
+  return false;
+}
+
 function dailyShopping() {
   const p = dailyProfile();
   const slots = tripSlots();
@@ -592,6 +708,7 @@ function dailyShopping() {
     marks: state.shoppingMarks || {},
     manual: manualForActivePage(),
     prefs: state.itemPrefs || {},
+    extras: extrasForShopping(),
   });
   // 献立を変える前の「予定している食材」も添える（買い物完了の後は、このリストが空でも差分が分かるように）。
   Object.defineProperty(list, "planned", { value: plannedIngredients(), enumerable: false });
@@ -625,6 +742,7 @@ function shopViewContext() {
       pantry: p.pantry,
       marks: state.shoppingMarks || {}, prefs: state.itemPrefs || {},
       manual: manualForActivePage(),
+      extras: extrasForShopping(doneAt),
     });
     const activeBuyIds = new Set(activeItems.filter((x) => x.status === "buy").map((x) => x.id));
     const marks = state.shoppingMarks || {};
@@ -658,6 +776,7 @@ function shopViewContext() {
         marks,
         manual: {},
         prefs: state.itemPrefs || {},
+        extras: activeExtras().filter((x) => x.boughtAt === since).map((x) => ({ id: x.id, recipe: x.recipe, servings: x.servings || p.servings })),
       }).map((item) => {
         const m = marks[item.id];
         if (m?.status === "buy" && (m.updatedAt || "") > since) return { ...item, status: "buy" };
@@ -1611,9 +1730,11 @@ function useDayBadges(item) {
     }
   }
   const dates = [...dateMap.keys()].sort();
-  if (!dates.length) return "";
+  const extra = parts.some((p) => String(p).startsWith("extra:"));
+  if (!dates.length && !extra) return "";
   const t = today();
-  return `<span class="use-days" aria-label="${dates.map((d) => `${formatDate(d)}（${weekdayLabel(d)}）`).join("・")}に使う">${dates.map((d) => {
+  const extraBadge = extra ? '<span class="use-day-badge is-extra" title="もう一品で使う" aria-label="もう一品で使う">＋</span>' : "";
+  return `<span class="use-days" aria-label="${[...dates.map((d) => `${formatDate(d)}（${weekdayLabel(d)}）`), ...(extra ? ["もう一品"] : [])].join("・")}に使う">${extraBadge}${dates.map((d) => {
     const dt = new Date(d + "T12:00:00");
     const wd = WD[dt.getDay()];
     const title = dateMap.get(d) || "";
@@ -1909,6 +2030,7 @@ function renderDailyShopping() {
       </div>` : ""}
     </div>
     ${meals.length ? renderTripMeals(meals) : ""}
+    ${renderShopExtras(ctx)}
     ${combineBtn ? `<div class="shop-combine-row">${combineBtn}</div>` : ""}
   </section>` : "";
 
@@ -2926,6 +3048,7 @@ function handleDailyAction(action, data) {
   }
   if (handleTalkAction(action, data)) return true;
   if (["life-ratio", "life-staple", "life-chain", "life-priority", "life-photo-retry", "life-type-share"].includes(action)) { if (handleCookTypeAction(action, data)) return true; saveState({ scheduleSync: false }); render(); return true; }
+  if (handleShopExtraAction(action, data)) return true;
   if (viewerBlocked(action)) return true;
   if (handleLowSaltAction(action, data)) return true;
   const before = dailyShopping();
@@ -4669,7 +4792,9 @@ function renderRecipeDetail() {
     </div></details>` : "";
   const cookable = (r.steps || []).length > 0;
   // 献立に入れる・料理モード・保存を1行に（2026-11-20：材料まで早く）。
-  const actions = edit
+  const actions = edit && extraPick
+    ? `<div class="detail-actions detail-actions-main"><button type="button" class="primary-button detail-place" data-action="life-extra-add" data-recipe="${escapeAttr(r.id)}">🛒 買い物に足す（もう一品）</button>${cookable ? `<button type="button" class="secondary-button" data-cook-mode="open">🍳 料理モード</button>` : ""}</div>`
+    : edit
     ? `<div class="detail-actions detail-actions-main"><button type="button" class="primary-button detail-place" data-action="life-place-open" data-recipe="${escapeAttr(r.id)}">🗓 献立に入れる</button>${cookable ? `<button type="button" class="secondary-button" data-cook-mode="open">🍳 料理モード</button>` : ""}${saved ? "" : `<button type="button" class="secondary-button" data-action="life-save-starter" data-recipe="${escapeAttr(r.id)}">🤍 保存</button>`}</div>`
     : `<div class="detail-actions">${requestButton(r)}${r.videoUrl ? `<a class="secondary-button link-button" href="${escapeAttr(r.videoUrl)}" target="_blank" rel="noreferrer">▶ 動画を開く</a>` : ""}</div>`;
   const pLine = renderParentLine(r);
@@ -4846,8 +4971,16 @@ function renderPlaceSheet(r) {
   return `<div class="place-sheet" role="dialog" aria-modal="true" aria-labelledby="place-title"><button type="button" class="place-dim" data-action="life-place-close" aria-label="閉じる"></button><div class="place-card">
     <h3 id="place-title">「${escapeHtml(r.title)}」を、いつ？</h3>
     ${rows ? `<p class="muted small">選んだ日の料理と入れかわります</p><div class="place-days">${rows}</div>` : `<p class="small">これからの献立がまだありません。献立タブで献立を作ると、ここから入れられます。</p>`}
+    ${renderPlaceExtra(r)}
     <button type="button" class="text-button full-button" data-action="life-place-close">閉じる</button>
   </div></div>`;
+}
+// 「いつ？」の下：日は決めずに、次の買い物に足す（もう一品。§84）。
+function renderPlaceExtra(r) {
+  const n = unboughtExtras().length;
+  if (unboughtExtras().some((x) => sameRecipe(x.recipe, r))) return `<p class="place-extra-note muted small">🛒 この料理は「もう一品」として買い物に入っています</p>`;
+  if (n >= EXTRA_MAX || !extrasPageOn()) return "";
+  return `<button type="button" class="place-day place-extra" data-action="life-extra-add" data-recipe="${escapeAttr(r.id)}"><span>🛒 日は決めない<small>献立はそのまま、材料だけ次の買い物に足す（もう一品・あと${EXTRA_MAX - n}品）</small></span><b>足す</b></button>`;
 }
 function placeFromRecipe(id, date) {
   const r = detailRecipe();
