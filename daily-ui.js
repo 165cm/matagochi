@@ -635,7 +635,8 @@ function addShopExtra(r) {
   return true;
 }
 function renderShopExtras(ctx) {
-  const shown = activeExtras().filter((x) => (!x.boughtAt && extrasPageOn()) || (ctx.doneAt && x.boughtAt === ctx.doneAt));
+  // 買ってある品は、どの回のページでも（作った・14日たつまで）出す。購入済みリストの対象の回とは分ける（Codex review #286）。
+  const shown = activeExtras().filter((x) => x.boughtAt || extrasPageOn());
   const canAdd = !isViewer() && extrasPageOn() && unboughtExtras().length < EXTRA_MAX;
   if (!shown.length && !canAdd) return "";
   const tiles = shown.map((x) => `<div class="extra-item"><button type="button" class="extra-open" data-action="life-extra-open" data-id="${escapeAttr(x.id)}" aria-label="${escapeAttr(`${x.recipe.title}の作り方`)}">${dishTile(x.recipe)}<span><b>${escapeHtml(x.recipe.title)}</b><small>${x.boughtAt ? "買ってある" : "材料をリストに入れました"}</small></span></button>${isViewer() ? "" : x.boughtAt
@@ -2013,7 +2014,7 @@ function renderDailyShopping() {
       : `<button type="button" class="shop-combine-btn is-undecided" data-action="life-go-next-plan" data-page="${sb.next.key}">＋ 次回分（${blockRange(sb.next)}）も決めて一緒に買う ›</button>`)
     : "";
 
-  const statusBanner = (items.length || meals.length || b) ? `<section class="shop-status-card ${ctx.isShopped ? "is-shopped" : all ? "is-ready" : "is-before"}" aria-label="買い物の状態">
+  const statusBanner = (items.length || meals.length || b || activeExtras().length) ? `<section class="shop-status-card ${ctx.isShopped ? "is-shopped" : all ? "is-ready" : "is-before"}" aria-label="買い物の状態">
     <div class="shop-status-top">
       <div class="shop-status-title">
         ${rangeTitle ? `<strong class="shop-block-range">${escapeHtml(rangeTitle)}</strong>` : ""}

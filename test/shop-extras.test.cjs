@@ -152,3 +152,22 @@ test("§84: synced between family devices (newest wins), survives a reload, and 
   assert.match(html, /ポテトサラダ/, "the viewer still sees it");
   assert.doesNotMatch(html, /life-extra-pick|life-extra-remove/);
 });
+
+test("§84 (Codex review #286): a bought 'もう一品' keeps its card and '✓ 作った' after adding another, and when it was the only thing bought", () => {
+  const buyAll = (run) => run(`dailyShopping().filter((i) => i.status === "buy").forEach((i) => { state.shoppingMarks[i.id] = { status: "purchased", signature: i.signature, updatedAt: nowIso() }; }); state.round = { deadline: "2026-10-09T18:00", status: "open", updatedAt: nowIso() }; handleDailyAction("life-round-done", {});`);
+  // 献立なしで、もう一品だけを買った
+  const run = app();
+  run(own("r-cookie", "クッキー", [{ name: "板チョコ", amount: "2枚" }]));
+  run(own("r-egg", "煮卵", [{ name: "卵", amount: "4個" }]));
+  addFromDetail(run, "r-cookie");
+  buyAll(run);
+  let html = run("renderDailyShopping()");
+  assert.match(html, /クッキー[\s\S]*買ってある/);
+  assert.match(html, /data-action="life-extra-cooked"/);
+  // 次の買い物に別の一品を足しても、先に買った品は残る
+  addFromDetail(run, "r-egg");
+  html = run("renderDailyShopping()");
+  assert.match(html, /クッキー[\s\S]*買ってある/);
+  assert.match(html, /data-action="life-extra-cooked"/);
+  assert.match(html, /煮卵/);
+});

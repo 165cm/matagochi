@@ -1859,4 +1859,5 @@ docs/FREE_PAID_BOUNDARY.md の「お試しは本人（アカウント）単位�
 - **データ**：`state.shopExtras[extra-…] = { recipe（写し）, servings, addedAt, updatedAt, boughtAt?, cookedAt?, deleted? }`。家族と同期（`mergeMap`：新しいほう。消す時は `deleted`）。60日より古いものは読み込み時に捨てる。古い版の端末が同期しても消えないよう、サーバーの `KEEP_WHEN_MISSING` に入れた
 - **見るだけの家族**：カードは見える・足す／外す／作ったは出さない
 - **出さないこと**：作った記録・評価・図鑑には数えない（夜ごはんの記録ではないため）。無料／プラスの出し分けはしない（買い物をまとめるための機能）
-- テスト：`test/shop-extras.test.cjs`（6件）・`api/test/sync.test.js`（古い版でも消えない）
+- 買ってある品のカードは、どの回のページでも（作った・14日たつまで）出す。献立なしで「もう一品」だけを買った時も買い物タブの状態カードを出す（Codex review #286）
+- テスト：`test/shop-extras.test.cjs`（7件）・`api/test/sync.test.js`（古い版でも消えない）
