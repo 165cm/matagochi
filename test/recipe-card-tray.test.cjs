@@ -182,11 +182,11 @@ test("8. Card Book lives in the recipe tab (🃏 図鑑); the card back can add 
   run(`dailyRecord(state.mealSlots[${JSON.stringify(todayDate)}])`);
   // Must NOT open full-screen blocking cardGetRecipeId modal
   assert.equal(run(`cardGetRecipeId`), "", "Cooking must not open blocking modal over 1-tap rating");
-  assert.ok(run(`Boolean(cardGetBannerRecipeId)`), "First GET sets inline celebration banner");
+
 
   const todayHtml = run(`renderToday()`);
   assert.ok(todayHtml.includes("tonight-quick-rate") && todayHtml.includes('data-action="life-rate"'), "Today tab must show 1-tap rating immediately after cooking");
-  assert.ok(todayHtml.includes("rc-get-inline-banner"), "Today tab shows non-blocking inline Card GET banner");
+  assert.doesNotMatch(todayHtml, /rc-get-inline-banner|カードをGET/);
 
   // 図鑑はレシピタブの「🃏 図鑑」で見る（2026-11-15 のユーザーの判断。APP_MAP §78）
   run(`setView = (v) => { state.view = v; }`);
@@ -451,9 +451,9 @@ test("17. Regression (Claude #6 & #7 & Codex #6): Viewer hides all '作った' b
   run(`confirmDaily({ date: ${JSON.stringify(dPast)} }, ${JSON.stringify(r0)})`);
   run(`cookingDate = ${JSON.stringify(dPast)}`);
 
-  // Viewer mode hides '作った' in renderTodayTodos, renderRecentMeals, and renderCooking
+  // Viewer mode hides '作った' in renderRecordTools, renderRecentMeals, and renderCooking
   run(`isViewer = () => true`);
-  assert.ok(!run(`renderTodayTodos()`).includes("life-record-past"), "Viewer must not see life-record-past in Today todos");
+  assert.ok(!run(`renderRecordTools()`).includes("life-record-past"), "Viewer must not see life-record-past in Today todos");
   assert.equal(run(`renderRecentMeals()`), "", "Viewer must not see renderRecentMeals");
   assert.ok(!run(`renderCooking()`).includes("life-cooked"), "Viewer must not see life-cooked in renderCooking");
   run(`isViewer = () => false`);

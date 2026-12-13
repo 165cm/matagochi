@@ -23,9 +23,9 @@ function setup(run, { bought }) {
 test("yesterday's planned dish shows 作れなかった next to 作った; when nothing was bought the choices are 'make it another day' or 'not at all'", () => {
   const run = app();
   setup(run, { bought: false });
-  assert.match(run("renderTodayTodos()"), /data-action="life-missed-open"/);
+  assert.match(run("renderRecordTools()"), /data-action="life-missed-open"/);
   run("handleDailyAction('life-missed-open', { date: y })");
-  const html = run("renderTodayTodos()");
+  const html = run("renderRecordTools()");
   assert.match(html, /miss-panel/);
   assert.match(html, /data-how="move"/);
   assert.doesNotMatch(html, /data-how="left"/, "nothing bought: no leftover choice");
@@ -33,14 +33,14 @@ test("yesterday's planned dish shows 作れなかった next to 作った; when 
   run("handleDailyAction('life-missed', { date: y, how: 'gone' })");
   assert.equal(run("state.mealSlots[y].status"), "off");
   assert.equal(run("state.mealSlots[y].kind"), "missed");
-  assert.doesNotMatch(run("renderTodayTodos()"), /鮭のムニエル/, "the question goes away");
+  assert.doesNotMatch(run("renderRecordTools()"), /鮭のムニエル/, "the question goes away");
 });
 
 test("bought: 'make it another day' moves the dish to today or later (never to a past day) and keeps the bought mark", () => {
   const run = app();
   setup(run, { bought: true });
   run("handleDailyAction('life-missed-open', { date: y })");
-  assert.match(run("renderTodayTodos()"), /材料は買ってありますね/);
+  assert.match(run("renderRecordTools()"), /材料は買ってありますね/);
   run("handleDailyAction('life-missed', { date: y, how: 'move' })");
   const moved = JSON.parse(run("JSON.stringify(Object.values(state.mealSlots).find((s) => s.status === 'confirmed' && s.recipe?.id === 'm1'))"));
   assert.ok(moved.date >= run("today()"), moved.date);
@@ -53,7 +53,7 @@ test("bought: 'not making it, the food is still here' puts the ingredients into 
   const run = app();
   setup(run, { bought: true });
   run("handleDailyAction('life-missed-open', { date: y })");
-  assert.match(run("renderTodayTodos()"), /data-how="left"/);
+  assert.match(run("renderRecordTools()"), /data-how="left"/);
   run("handleDailyAction('life-missed', { date: y, how: 'left' })");
   const left = JSON.parse(run("JSON.stringify(activeLeftovers())"));
   assert.ok(left.length >= 1, JSON.stringify(left));
@@ -67,5 +67,5 @@ test("someone only viewing the family's plan does not see 作れなかった", (
   const run = app();
   setup(run, { bought: false });
   run("isViewer = () => true");
-  assert.doesNotMatch(run("renderTodayTodos()"), /life-missed-open/);
+  assert.doesNotMatch(run("renderRecordTools()"), /life-missed-open/);
 });

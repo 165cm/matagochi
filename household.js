@@ -677,6 +677,7 @@ function handleRoundAction(action, data) {
       }
     }
     if (typeof markExtrasBought === "function") markExtrasBought(stamp);
+    if (state.round?.status !== "done" && items.some((item) => item.status === "purchased")) trackDaily("shopping_completed");
     state.round = { ...state.round, status: "done", updatedAt: stamp };
     showToast(unbought.length ? `残りの${unbought.length}品は次回へ引き継ぎました。買い物を完了しました。` : "おつかれさま！ 今回の買い物を完了しました。");
   } else return false;
@@ -1065,6 +1066,7 @@ function handleRhythmAction(action, data) {
         if (s && s.status === "confirmed" && !s.bought) s.bought = stamp;
       }
     }
+    if (keys.some((key) => key && !state.shopDone?.[key]) && items.some((item) => ["buy", "purchased"].includes(item.status))) trackDaily("shopping_completed");
     state.shopDone = { ...(state.shopDone || {}), ...Object.fromEntries(keys.filter(Boolean).map((k) => [k, stamp])) };
     showToast(unbought.length ? `残りの${unbought.length}品は次回へ引き継ぎました。買い物を完了しました。` : "おつかれさま！ 買い物を完了しました。");
   } else return false;

@@ -940,6 +940,7 @@
     // わが家のごはん方針（profile-talk.js）で本人が確かめた好み → { score, reason } か null。
     // 加点だけ。食べられないもの・時間・器具の条件（fit）はゆるめない。
     preferenceOf = () => null,
+    wholeUnit = null,
     // 親（料理名・定番フォルダ）のキー。同じ親は、自動の献立では週1回まで（APP_MAP §48）。
     parentOf = (r) => r?.folder || "",
     // 自動では選ばない料理（「もう出さない」にした親の作り方など）。自分で選んだ日・ピン留めの日だけ入る。
@@ -991,12 +992,12 @@
     for (const d of (rounds || []).flat()) {
       if (d >= start || meals.some((m) => m.date === d)) continue;
       const r = slots[d] && slots[d].status !== "removed" ? slots[d].recipe : timeline.find((m) => m.date === d)?.recipe;
-      if (r) meals.push({ date: d, labels: useUpKeys(r) });
+      if (r) meals.push({ date: d, recipe: r, servings: slots[d]?.servings || p.servings, labels: useUpKeys(r) });
     }
     for (let i = 0; i < length; i += 1) {
       const d = addDays(start, i);
       const r = slots[d] && slots[d].status !== "removed" ? slots[d].recipe : (!slots[d] ? byId.get(overrides[d]) : null);
-      if (r && !meals.some((m) => m.date === d)) meals.push({ date: d, labels: useUpKeys(r) });
+      if (r && !meals.some((m) => m.date === d)) meals.push({ date: d, recipe: r, servings: slots[d]?.servings || p.servings, labels: useUpKeys(r) });
     }
     const sameRound = (a, b) => { const r = (rounds || []).find((x) => x.includes(a)); return r ? r.includes(b) : Math.abs(between(a, b)) <= 3; };
     const days = Array.from({ length }, (_, i) => {
@@ -1018,6 +1019,7 @@
         !p.days.includes(String(new Date(date + "T12:00:00").getDay()))
       )
         return { date, off: true };
+      const others = meals.filter((meal) => meal.date !== date && sameRound(date, meal.date));
       const candidates = recipes
         .filter((r) => r.mealType === "dinner" && repeatScore(r) !== -Infinity && (!autoBlocked(r) || overrides[date] === r.id || pins[String(new Date(date + "T12:00:00").getDay())] === r.id))
         .map((recipe) => ({ recipe, ...fit(recipe, p, date) }))
@@ -1030,7 +1032,7 @@
           fresh: freshness(x.recipe),
           season: season(x.recipe, date),
           pref: preferenceOf(x.recipe, date),
-          useUp: useUpFit(x.recipe, meals.filter((m) => m.date !== date && sameRound(date, m.date))),
+          useUp: useUpFit(x.recipe, others),
         }))
         .filter((x) => !x.repeat.exclude)
         .map((x) => ({
@@ -1045,6 +1047,7 @@
             freshScore(x.fresh, dayInRound(date, i)) +
             x.season.score +
             x.useUp.score +
+            (wholeUnit && x.useUp.hits.some(({ label }) => wholeUnit(label, [...others, { recipe: x.recipe, servings: p.servings }])) ? 0.5 : 0) +
             shapeLeanScore(x.recipe, p) +
             (x.pref?.score || 0) -
             // 直近6日に挑戦の料理があれば、次の挑戦はもう少し後ろへ（外さない）。
@@ -1086,7 +1089,7 @@
           .filter(Boolean).reverse().forEach((r) => selected.reasons.unshift(r));
         if (pinned && selected === pinned) selected.reasons.unshift(`📌 毎週${WD[Number(dow)]}曜`);
         timeline.push({ date, recipe: selected.recipe });
-        if (!meals.some((m) => m.date === date)) meals.push({ date, labels: useUpKeys(selected.recipe) });
+        if (!meals.some((m) => m.date === date)) meals.push({ date, recipe: selected.recipe, servings: p.servings, labels: useUpKeys(selected.recipe) });
         if (used.has(selected.recipe.id)) {
           selected.repeated = true;
           selected.reasons.push("候補が少ないため、もう一度登場");
@@ -1400,6 +1403,7 @@
   }
 
   function formatAmountFromParts(parts, value) {
+    if (!parts.prefix && /^(g|ml)$/.test(parts.unit) && value < 10) return `${Number(value.toPrecision(12))}${parts.unit}`;
     return `${parts.prefix}${formatScaledNumber(value)}${parts.unit}`;
   }
 
