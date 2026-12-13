@@ -156,3 +156,13 @@ test("an old app that does not know the low-salt versions keeps lowSalt (Codex r
   await putSyncRoom(store, ROOM_ID, { data: payload({ lowSalt: {} }), baseRevision: old.revision });
   assert.deepEqual((await getSyncRoom(store, ROOM_ID)).data.lowSalt, {});
 });
+
+test("an old app that does not know 'one more dish' keeps shopExtras", async () => {
+  const store = createMemorySyncStore();
+  const shopExtras = { "extra-abc12": { recipe: { id: "r1", title: "ポテトサラダ", ingredients: [{ name: "じゃがいも", amount: "2個" }] }, servings: 2, addedAt: "2026-12-13T00:00:00Z", updatedAt: "2026-12-13T00:00:00Z" } };
+  const first = await putSyncRoom(store, ROOM_ID, { data: payload({ shopExtras }), baseRevision: "" });
+  const old = await putSyncRoom(store, ROOM_ID, { data: payload(), baseRevision: first.revision });
+  assert.deepEqual((await getSyncRoom(store, ROOM_ID)).data.shopExtras, shopExtras);
+  await putSyncRoom(store, ROOM_ID, { data: payload({ shopExtras: {} }), baseRevision: old.revision });
+  assert.deepEqual((await getSyncRoom(store, ROOM_ID)).data.shopExtras, {});
+});

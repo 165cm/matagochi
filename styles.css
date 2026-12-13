@@ -5344,3 +5344,26 @@ body.has-sheet { overflow: hidden; }
 .lowsalt-title { margin: 0; font-weight: 800; }
 .lowsalt-title b { color: var(--sage-dark); }
 @media (max-width: 380px) { .lowsalt-box.is-offer { grid-template-columns: 1fr; } }
+
+/* 🛒 もう一品（APP_MAP §84） */
+.shop-extras { display: grid; gap: 6px; }
+.shop-extras .extra-head { margin: 0; font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.shop-extras .extra-head small { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--muted); }
+.extra-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.extra-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.extra-open .dish-tile { flex: none; width: 38px; height: 38px; aspect-ratio: 1 / 1; border-radius: 10px; }
+.extra-open .dish-tile small { display: none; }
+.extra-open span { display: grid; min-width: 0; }
+.extra-open b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.extra-open small { font-size: 11px; color: var(--muted); }
+.extra-item .extra-del { flex: none; }
+.extra-item .extra-done { flex: none; min-height: 36px; font-size: 12.5px; font-weight: 800; color: #1f6b2e; }
+.shop-extras .extra-add { justify-self: start; min-height: 36px; padding: 0; font-size: 13px; font-weight: 800; color: var(--tomato); }
+.shop-extras .extra-add small { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--muted); }
+.use-day-badge.is-extra { background: #fff1e6; color: var(--tomato); border: 1px dashed #f3b9a6; }
+.extra-pick-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; background: #fff1e6; border: 1.5px solid #fec3b0; }
+.extra-pick-bar p { margin: 0; font-size: 13.5px; }
+.extra-pick-bar small { display: inline-block; margin-left: 4px; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.extra-pick-bar .text-button { flex: none; min-height: 36px; }
+.place-day.place-extra { margin-top: 10px; border-style: dashed; background: #fffaf3; }
+.place-extra-note { margin: 10px 0 0; }

@@ -1697,6 +1697,8 @@
     manual = {},
     includeCooked = false,
     prefs = {},
+    // 🛒 もう一品（日を決めない・この買い物のついでに作る。APP_MAP §84）：[{ id, recipe, servings }]
+    extras = [],
   }) {
     const groups = new Map();
     Object.values(slots)
@@ -1748,6 +1750,23 @@
           }
         }
       });
+    (extras || []).forEach((x) => {
+      if (!x?.recipe?.ingredients) return;
+      x.recipe.ingredients.forEach((item) => {
+        const name = shoppingName(item.name);
+        if (notPurchased.test(name)) return;
+        const k = key(name);
+        if (!groups.has(k))
+          groups.set(k, { id: k, name, category: item.category || "その他", amounts: [], parts: [], uses: [] });
+        const g = groups.get(k);
+        const amount = scale(item.amount, x.servings, x.recipe.sourceServings, x.recipe, item.name);
+        g.amounts.push(amount);
+        // 日付の代わりに「extra:<id>」（日が変わっても買った印が外れないように）。
+        g.parts.push(`extra:${x.id}:${amount}`);
+        const use = `${x.recipe.title}（もう一品）`;
+        if (!g.uses.includes(use)) g.uses.push(use);
+      });
+    });
     Object.entries(manual)
       .filter(([, m]) => !m.deleted)
       .forEach(([id, m]) =>
