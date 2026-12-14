@@ -23,6 +23,57 @@ function app(now = "2026-10-01T10:00:00") { // 木曜・端末の時刻
 // 初回設定を最後の確認の画面まで進める（平日5日のリズム）。
 const toResult = (run) => run(`handleDailyAction("life-quick",{}); handleDailyAction("life-servings",{count:"2"}); for (let i = 0; i < 6; i++) handleDailyAction("life-quick-next",{});`);
 
+test("今夜は過去の申告を求めず、ふりかえりから任意で記録できる", () => {
+  const run = app("2026-11-21T10:00:00");
+  run(`state.onboarded=true; confirmDaily({date:addDays(today(),-1)},Lifestyle.starters[0])`);
+  assert.doesNotMatch(run("renderToday() + renderReflection()"), /life-record-past/);
+  run(`state.view="repeat";handleDailyAction("life-record-tools",{})`);
+  assert.match(run("renderReflection()"), /life-record-past/);
+});
+
+test("疲れた日は10分以内から選べ、休む相談だけでは元の献立を消さない", () => {
+  const run = app("2026-11-21T10:00:00");
+  run(`state.onboarded=true;state.view="today";confirmDaily({date:today()},Lifestyle.starters[0]);
+    const easyOpen=()=>handleDailyAction("life-swap",{date:today(),easy:"true"});easyOpen()`);
+  assert.equal(run(`swapCurrentIdsNow().length > 0 && swapCurrentIdsNow().every(id=>withinMinutes(allDinnerRecipes().find(recipe=>recipe.id===id),10))`), true);
+  run(`handleDailyAction("life-easy-rest",{})`);
+  assert.equal(run(`skipDate===today() && state.mealSlots[today()].recipe.id===Lifestyle.starters[0].id`),true);
+  run(`handlePlanMoveAction("life-skip-close",{});easyOpen();handleDailyAction("life-swap-mood",{mood:"knife"});
+    const chosen=swapCurrentIdsNow()[0];handleDailyAction("life-choose",{date:today(),recipe:chosen})`);
+  assert.equal(run(`!!chosen && state.view==="today" && state.mealSlots[today()].recipe.id===chosen`),true);
+  assert.equal(run(`usageSummary().events.plan_days`),1);
+});
+
+test("使い切りの目安は人数換算でき、単位が一致する場合だけ", () => {
+  const run = app();
+  run(`const onion=(amount,servings=2,sourceServings=2)=>({servings,recipe:{sourceServings,ingredients:[{name:"玉ねぎ",amount}]}})`);
+  assert.equal(run(`wholeUnit("玉ねぎ",[onion("1個",1),onion("1/2個")])`),"玉ねぎは2日で1個分（目安）");
+  for (const other of ['onion("50g")','onion("1/2個",2,null)','onion("1/4個")','onion("少々")']) {
+    assert.equal(run(`wholeUnit("玉ねぎ",[onion("1/2個"),${other}])`), "");
+  }
+});
+
+test("作った日のみ使い回しに含め、料金を見ただけでは希望に含めない", () => {
+  const run = app("2026-11-21T10:00:00");
+  run(`state.onboarded=true;const yesterday=addDays(today(),-1);
+    for(const date of [today(),yesterday]) confirmDaily({date},{...Lifestyle.starters[0],ingredients:[{name:"玉ねぎ",amount:"1個"}]});
+    state.mealSlots[yesterday].status="cooked"`);
+  assert.equal(run("weekReceipt().reused.length"),0);
+  assert.match(run("renderWeekReceipt()"),/life-plus-open/);
+  run(`state.mealSlots[today()].status="cooked";handlePlusAction("life-plus-open",{from:"receipt"})`);
+  assert.equal(run("weekReceipt().reused[0]"),"玉ねぎ");
+  assert.equal(run("usageSummary().events.plus_intent"),undefined);
+  assert.match(run("renderPaywall()"),/課金はありません/);
+  run(`handlePaywallAction("life-pay-start",{})`);
+  assert.equal(run("usageSummary().events.plus_intent"),1);
+});
+
+test("まとめて買い物済みは同じ回を重複集計しない", () => {
+  const run = app();
+  run(`shopPageItems=()=>[{id:"onion",status:"buy"}];for(let index=0;index<2;index++) handleRhythmAction("life-block-shopped",{key:today()})`);
+  assert.equal(run("usageSummary().events.shopping_completed"),1);
+});
+
 test("the first-run start: before 17:00 the default is tonight, later it is tomorrow; not on a day off or late at night", () => {
   let run = app("2026-10-01T10:00:00");
   toResult(run);

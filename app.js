@@ -13,7 +13,7 @@ const SYNC_POLL_MS = 15_000;
 const SYNC_ROOM_ID_PATTERN = /^[a-f0-9]{64}$/;
 
 const defaultFamily = ["自分"];
-const APP_VERSION = "20261213-shop-extras";
+const APP_VERSION = "20261214-easier-dinner";
 const emptyDraft = { sourceServings: null, servingsManual: false, catalog: null, title: "", videoUrl: "", source: "", author: "", mealType: "dinner", caption: "", note: "", stepTimes: [], stepTimesFrom: undefined };
 const defaultRepeatCycle = "weekly";
 const repeatOptions = [
@@ -4685,10 +4685,15 @@ function recipeServingsBase(recipe) {
 // 材料1つの分量を、家族の人数に（元の人数が分からない時は目安で）。
 const scaleIngredient = (recipe, item, servings) => scaleAmountForServings(item.amount, servings, recipeServingsBase(recipe).n, item.name, portionOf(recipe));
 // かけ算した分量を、台所で量りやすい数にそろえる（2026-11-20 のユーザーの判断）。
-//   g・ml：10 きざみ（100 未満は 5 きざみ）／大さじ・小さじ・個・本・枚・切れなど：1/2 きざみ（1 より小さい時は 1/8・1/4・1/3・1/2・2/3・3/4 のどれか）／卵は1個きざみ（最低1個）
+//   g・ml：10 きざみ（100 未満は 5、20 未満は 1、10 未満は少量の精度を維持）／大さじ・小さじ・個・本・枚・切れなど：1/2 きざみ（1 より小さい時は 1/8・1/4・1/3・1/2・2/3・3/4 のどれか）／卵は1個きざみ（最低1個）
+const METRIC_UNIT = /^(g|ｇ|グラム|ml|mL|ｍｌ|cc|ミリリットル)/i;
 const PIECE_UNIT = /^(個|本|枚|切れ|玉|丁|袋|缶|束|株|房|かけ|片|尾|パック|カップ|合|杯)/;
 function roundForKitchen(value, prefix, unit, name = "") {
-  if (/^(g|ｇ|グラム|ml|mL|ｍｌ|cc|ミリリットル)/i.test(unit)) { const step = value >= 100 ? 10 : 5; return Math.max(step, Math.round(value / step) * step); }
+  if (METRIC_UNIT.test(unit)) {
+    if (value < 10) return Number(value.toPrecision(4));
+    const step = value >= 100 ? 10 : value >= 20 ? 5 : 1;
+    return Math.max(step, Math.round(value / step) * step);
+  }
   if (/卵|たまご|玉子/.test(name) && /^個/.test(unit)) return Math.max(1, Math.round(value));
   if (prefix || PIECE_UNIT.test(unit)) {
     if (value >= 1) return Math.round(value * 2) / 2;
@@ -4714,6 +4719,9 @@ function scaleAmountForServings(amount, servingCount, sourceServings = 1, name =
   const count = sourceServings === null ? factor : (normalizeServingCount(servingCount) * factor) / sourceServings;
   if (!value || count === 1 || /適量|少々|お好み|ひとつまみ/.test(value)) return value || "適量";
 
+  // 「1個（2cm角）」「1パック（6個入り）」のカッコの注記は、人数で変えずにそのまま残す。
+  const note = value.match(/^(.*?)\s*([（(][^）)]*[）)])\s*$/);
+  if (note && note[1]) return `${scaleAmountForServings(note[1], servingCount, sourceServings, name, factor)}${note[2]}`;
   const halfMatch = value.match(/^半(.+)$/);
   if (halfMatch) {
     return `${formatKitchenNumber(roundForKitchen(0.5 * count, "", halfMatch[1], name))}${halfMatch[1]}`;
@@ -4723,7 +4731,10 @@ function scaleAmountForServings(amount, servingCount, sourceServings = 1, name =
   if (one) {
     const base = one[2] ? Number(one[2]) + Number(one[3]) / Number(one[4]) : one[5] ? Number(one[5]) / Number(one[6]) : Number(one[7]);
     const prefix = one[1] || "", unit = one[8] || "";
-    return `${prefix}${formatKitchenNumber(roundForKitchen(base * count, prefix, unit, name))}${unit}`;
+    if (!Number.isFinite(base)) return value;
+    const rounded = roundForKitchen(base * count, prefix, unit, name);
+    const text = !prefix && METRIC_UNIT.test(unit) ? String(count < 1 ? Math.min(base, rounded) : Math.max(base, rounded)) : formatKitchenNumber(rounded);
+    return `${prefix}${text}${unit}`;
   }
   return value.replace(/(\d+)\s*\/\s*(\d+)|\d+(?:\.\d+)?/g, (match, numerator, denominator) => {
     const base = numerator ? Number(numerator) / Number(denominator) : Number(match);

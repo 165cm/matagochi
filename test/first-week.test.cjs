@@ -83,9 +83,9 @@ test("joined first round: one shopping reminder, 「買い物済み」 covers al
   assert.equal(later("blockStatus(currentBlocks()[0])"), "shopped");
 });
 
-test("today's to-dos: only one of the extra questions at a time, and one already started comes first", () => {
+test("optional record tools: only one of the extra questions at a time, and one already started comes first", () => {
   const run = app();
-  const html = () => run("renderTodayTodos()");
+  const html = () => run("renderRecordTools()");
   const count = (h) => ["料理の腕前", "わが家のごはん方針", "好み・常備品まで教えると"].filter((w) => h.includes(w)).length;
   assert.equal(count(html()), 1);
   assert.ok(html().includes("料理の腕前"));
@@ -98,9 +98,9 @@ test("today's to-dos: only one of the extra questions at a time, and one already
   assert.ok(html().includes("好み・常備品まで教えると"), "the detailed setup in progress comes first");
 });
 
-test("today's to-dos: a policy talk in progress comes first; once saved or closed, the next question shows", () => {
+test("optional record tools: a policy talk in progress comes first; once saved or closed, the next question shows", () => {
   const run = app();
-  const html = () => run("renderTodayTodos()");
+  const html = () => run("renderRecordTools()");
   const count = (h) => ["料理の腕前", "わが家のごはん方針", "好み・常備品まで教えると"].filter((w) => h.includes(w)).length;
   run("talkProfile().session = { member: talkWho(), stage: 'ask', q: '', startedAt: '', updatedAt: '' }");
   assert.equal(count(html()), 1);

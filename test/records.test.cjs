@@ -235,7 +235,7 @@ test("Proposal 11: data protection status card in Settings, contextual backup re
   assert.equal(J(run, "backupReminderDue()"), true);
   assert.match(run("renderSettings()"), /🛡 データの保護状態[\s\S]*🟠 この端末のみ/);
   assert.match(run("renderReflection()"), /🛡 バックアップのおすすめ（レシピ1品・記録2回）/);
-  assert.match(run("renderTodayTodos()"), /is-backup-row[\s\S]*レシピ1品・記録2回<\/b>をバックアップして保護/);
+  assert.match(run("renderBackupNotice()"), /is-backup-row[\s\S]*レシピ1品・記録2回<\/b>をバックアップして保護/);
   // バックアップ実施後は level が "safe" になり、催促は消える
   run("state.lastBackupAt = today()");
   const st2 = J(run, "dataProtectionStatus()");
@@ -243,7 +243,7 @@ test("Proposal 11: data protection status card in Settings, contextual backup re
   assert.equal(J(run, "backupReminderDue()"), false);
   assert.match(run("renderSettings()"), /🛡 データの保護状態[\s\S]*🟢 保護ずみ/);
   assert.doesNotMatch(run("renderReflection()"), /バックアップのおすすめ/);
-  assert.doesNotMatch(run("renderTodayTodos()"), /is-backup-row/);
+  assert.doesNotMatch(run("renderBackupNotice()"), /is-backup-row/);
 });
 
 test("Proposal 12: Lifestyle.planBalance and renderPlanBalance summarize main protein, vegetable kinds (including quick sides), and mood balance", () => {

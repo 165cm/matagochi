@@ -5024,32 +5024,14 @@ body.has-sheet { overflow: hidden; }
   gap: 6px;
 }
 
-/* ✨ 調理完了後の控えめカードGETバナー（1タップ評価を邪魔しない） */
-.rc-get-inline-banner {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #fffdf5 0%, #f8e8c4 100%);
-  border: 1.5px solid #d4a84f;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.rc-get-inline-btn {
+.record-tools-toggle, .record-more > summary {
   min-height: 44px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid #c59638;
-  background: #fffdf8;
-  color: #4a2f0e;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 800;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
-  white-space: nowrap;
 }
+.record-more[open] > summary { margin-bottom: 8px; }
 
 /* 🎉 カードGETお祝いモーダル */
 .rc-get-stage {

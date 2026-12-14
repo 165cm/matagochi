@@ -78,9 +78,9 @@ function renderShoppingPeek() {
   return `<section class="shop-peek" aria-label="この先の買い物リスト（プラス）"><h3>🔒 この先${peek.days}日分の買い物</h3><p class="shop-peek-names">${shown.map(escapeHtml).join("・")}${peek.names.length > shown.length ? ` ほか${peek.names.length - shown.length}品` : ""}</p><p class="muted small">まとめて決めると、数量つきの1枚のリストに。使い回せる食材はまとめて買えます</p><button type="button" class="lock-plus" data-action="life-plus-open" data-from="shop">✨ まとめ買いはプラス</button></section>`;
 }
 // 案内の見出しと、プラスでできること（2026-11-15：見せ方は「考える回数」が主、「捨てる食材」が添え）
-const PLUS_FROM = { locked: "🗓 この先も、まとめて決める", shop: "🛒 まとめ買いのリスト", pause: "⏸ お休み週", "low-salt": "🧂 ボタンひとつで減塩版" };
+const PLUS_FROM = { receipt: "開発中のプラン・予定料金", locked: "🗓 この先も、まとめて決める", shop: "🛒 まとめ買いのリスト", pause: "⏸ お休み週", "low-salt": "🧂 ボタンひとつで減塩版" };
 const PLUS_PERKS = [["🗓", "3日・5日分をまとめて決める"], ["🛒", "まとめ買いの買い物リスト"], ["🧺", "食材の使い回し"], ["⏸", "お休み週（自動で再開）"], ["🧂", "ボタンひとつで減塩版"]];
-const PLUS_COPY = { main: "毎晩の「今日なに作ろう？」を、週1回に。", sub: "使い切れずに捨てる食材が、週に1つ減れば元がとれます。" };
+const PLUS_COPY = { main: "毎晩の「今日なに作ろう？」を、週1回に。", sub: "食材を使い回せる献立と買い物リストをまとめて準備。" };
 function openPlus(from) {
   if (!PLUS_FROM[from]) return;
   paywall = { plan: "year", from };
@@ -213,9 +213,14 @@ async function refreshPlusTrial({ ifStale = false } = {}) {
   if (state.trialServer && state.trialServer.email !== email) state.trialServer = null;
   try {
     let data = await plusApi("status");
-    if (!data.trial && state.trialFrom) data = await plusApi("trial/start", { from: state.trialFrom });
+    let started = false;
+    if (!data.trial && state.trialFrom) {
+      data = await plusApi("trial/start", { from: state.trialFrom });
+      started = data?.trial?.start === today();
+    }
     // 受け取りの途中でログアウト・別のアカウントに変わっていたら、保存しない
     if (authToken() !== token || account?.email !== email) return;
+    if (started && typeof trackDaily === "function") trackDaily("trial_started", { source: "server" });
     setTrialServer(data, email);
     if (state.view === "settings") render();
   } catch {}
@@ -412,7 +417,7 @@ function handleFeedbackAction(action, data) {
 }
 
 // ── 使われ方の集計（個人・家庭を特定しない）。端末ごとのランダムな番号で、その日に起きたことの回数だけを送る。設定で止められる。
-const USAGE_EVENTS = ["plan_confirmed", "plan_swapped", "plan_url_inserted", "meal_cooked", "meal_rated", "meal_skipped", "cooking_opened", "recipe_saved", "playlist_imported", "shopping_completed", "push_on", "feedback_sent", "objection_sent", "paywall_view", "plus_view", "free_pick", "talk_started", "talk_followup", "talk_fixed", "talk_saved", "meal_replanned", "swap_opened", "swap_removed", "swap_undo", "swap_more", "swap_closed", "pass_asked"];
+const USAGE_EVENTS = ["plan_confirmed", "plan_days", "plan_swapped", "plan_url_inserted", "meal_cooked", "meal_rated", "meal_skipped", "cooking_opened", "recipe_saved", "playlist_imported", "shopping_completed", "push_on", "feedback_sent", "objection_sent", "paywall_view", "plus_view", "plus_intent", "trial_started", "free_pick", "talk_started", "talk_followup", "talk_fixed", "talk_saved", "meal_replanned", "swap_opened", "swap_removed", "swap_undo", "swap_more", "swap_closed", "pass_asked"];
 const usageOn = () => { try { return localStorage.getItem("ripigochi-usage") !== "off"; } catch { return false; } };
 function anonId() {
   try {
@@ -422,10 +427,21 @@ function anonId() {
   } catch { return ""; }
 }
 const localDay = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function usageEventWeight(e) {
+  if (e?.name !== "plan_days") return 1;
+  const raw = e.days ?? e.count ?? e.meals;
+  if (raw === undefined || raw === null) return 1;
+  const n = Math.floor(Number(raw));
+  return Number.isFinite(n) && n > 0 ? Math.min(99, n) : 0;
+}
 function usageSummary(day = today()) {
   const start = state.trialFrom || day;
   const events = {};
-  for (const e of state.experienceEvents || []) if (USAGE_EVENTS.includes(e?.name) && e.at && localDay(e.at) === day) events[e.name] = (events[e.name] || 0) + 1;
+  for (const e of state.experienceEvents || []) {
+    if (!USAGE_EVENTS.includes(e?.name) || !e.at || localDay(e.at) !== day) continue;
+    const w = usageEventWeight(e);
+    if (w > 0) events[e.name] = Math.min(99, (events[e.name] || 0) + w);
+  }
   return { anon: anonId(), day, n: Math.max(0, daysBetween(start, day)), events, synced: typeof syncEnabled === "function" && syncEnabled(), members: (state.family || []).length || 1, recipes: (state.recipes || []).length, v: APP_VERSION };
 }
 let usageTimer = null;

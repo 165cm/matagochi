@@ -480,9 +480,9 @@ test("save guide: the steps and the paste button are on the ＋ screen (not on t
   assert.ok(html.includes('class="save-steps"')&&html.includes('data-action="paste-recipe-url"'));
   // 今日の「やること」に1回だけ。やってみる → ＋ の画面、もう出ない
   run('state.skillProfile={level:2};talkProfile().dismissedAt="2026-10-01T00:00:00Z";state.foodProfile=Lifestyle.profile({servings:2,completed:true})');
-  assert.ok(run('renderTodayTodos()').includes("保存した動画を、献立に使えます"),"after the other questions, once");
+  assert.ok(run('renderRecordTools()').includes("保存した動画を、献立に使えます"),"after the other questions, once");
   run('handleDailyAction("life-save-guide",{})');assert.equal(run('state.view'),"register");
-  assert.ok(!run('renderTodayTodos()').includes("保存した動画を、献立に使えます"));
+  assert.ok(!run('renderRecordTools()').includes("保存した動画を、献立に使えます"));
   assert.equal(run('startRecipeFromText("そぼろ丼 https://www.tiktok.com/@kurashiru/video/1")'),true);
   assert.equal(run('state.view'),"register");assert.equal(run('state.draft.shareTitle'),"そぼろ丼");assert.equal(run('state.draft.title'),"");assert.equal(run('state.draft.source'),"TikTok");
   assert.equal(run('startRecipeFromText("URLなし")'),false);
@@ -1337,11 +1337,11 @@ test("今夜の4皿 §64-3 (ユーザーの判断 B): a passed dish rests 3 days
   assert.ok(!autoIds().includes(target), "not in the automatic plan for now");
   // 「少なめ」が別の日に3回 → 今日の画面で1回だけ聞く
   run(`state.passMemo.log = { "g:fish": [addDays(today(),-20), addDays(today(),-9), today()] }`);
-  let todo = run("renderTodayTodos()");
+  let todo = run("renderRecordTools()");
   assert.match(todo, /3回、<b>🐟 魚<\/b>をパスしました。献立でも少なめにしますか？/);
   run(`handleDailyAction("life-pass-ask",{key:"g:fish",answer:"less"})`);
   assert.equal(run(`state.passMemo.asked["g:fish"].answer`), "less");
-  assert.doesNotMatch(run("renderTodayTodos()"), /少なめにしますか/, "asked once");
+  assert.doesNotMatch(run("renderRecordTools()"), /少なめにしますか/, "asked once");
   const fishDish = run(`allDinnerRecipes().find((r) => Lifestyle.traits(r).protein === "fish").id`);
   assert.equal(Number(run(`passLessOf(allDinnerRecipes().find((r) => r.id === ${JSON.stringify(fishDish)}))`)), 6);
   assert.match(run("renderStarterSettings()"), /少なめにしている：<b>🐟 魚<\/b>[\s\S]*life-pass-unless/);
@@ -1349,7 +1349,7 @@ test("今夜の4皿 §64-3 (ユーザーの判断 B): a passed dish rests 3 days
   assert.equal(run(`passLessOf(allDinnerRecipes().find((r) => r.id === ${JSON.stringify(fishDish)}))`), 0);
   // 2回では聞かない・古い日は数えない
   run(`state.passMemo.asked = {}; state.passMemo.log = { "s:noodle": [addDays(today(),-40), addDays(today(),-3), today()] }`);
-  assert.doesNotMatch(run("renderTodayTodos()"), /少なめにしますか/);
+  assert.doesNotMatch(run("renderRecordTools()"), /少なめにしますか/);
   // 端末の中だけ（家族の同期に入れない）
   assert.ok(!run("JSON.stringify(buildSyncPayload())").includes("passMemo"));
 });
@@ -1437,7 +1437,7 @@ test("the first-run funnel (2026-11-15): eight screens — people, who eats, foo
   assert.equal(run("state.servingCount"), 4);
   assert.equal(run("state.foodProfile.mealShape"), "okazu", "the shape is kept for the plan");
   assert.equal(run("state.view"), "plan", "no saved policy: the plan");
-  assert.ok(/料理の腕前|ごはん方針/.test(run("renderTodayTodos()")), "skill and policy are asked later, from today, one at a time");
+  assert.ok(/料理の腕前|ごはん方針/.test(run("renderRecordTools()")), "skill and policy are optional in records, one at a time");
 });
 
 test("first-run funnel: people part-way through an older order continue on the same (or next remaining) screen, once", () => {
@@ -1477,7 +1477,7 @@ test("the policy talk (no longer in the first run) can still be started and fini
   assert.equal(run("talkInFunnel()"), false);
   // 追加の質問は一度に1つ：腕前（スキル）を決めると、次はごはん方針。
   run(`state.skillProfile = { level: 2, growth: "steady", diagnosed: false }`);
-  assert.ok(run("renderTodayTodos()").includes("ごはん方針"));
+  assert.ok(run("renderRecordTools()").includes("ごはん方針"));
 });
 
 test("the dinner type (no longer in the first run) still scores the same", () => {

@@ -182,10 +182,10 @@ test("screen flow: answer → the follow-up is asked back → check → save →
   const run = app();
   run("state.view='today'");
   // 追加の質問は一度に1つ：料理の腕前を選ぶまでは方針の行は出ない。
-  assert.ok(run("renderTodayTodos()").includes("料理の腕前"));
-  assert.ok(!run("renderTodayTodos()").includes("わが家のごはん方針"));
+  assert.ok(run("renderRecordTools()").includes("料理の腕前"));
+  assert.ok(!run("renderRecordTools()").includes("わが家のごはん方針"));
   run("state.skillProfile = { level: 2 }");
-  assert.ok(run("renderTodayTodos()").includes("わが家のごはん方針"));
+  assert.ok(run("renderRecordTools()").includes("わが家のごはん方針"));
   run("handleDailyAction('life-talk-open',{})");
   assert.equal(run("state.view"), "talk");
   let html = run("renderTalk()");
@@ -203,7 +203,7 @@ test("screen flow: answer → the follow-up is asked back → check → save →
   run("handleDailyAction('life-talk-close',{})");
   assert.equal(run("state.view"), "today");
   run("state=normalizeState(JSON.parse(JSON.stringify(state)));saveState=()=>{};render=()=>{};");
-  assert.ok(run("renderTodayTodos()").includes("続きから"));
+  assert.ok(run("renderRecordTools()").includes("続きから"));
   run("handleDailyAction('life-talk-open',{})");
   assert.ok(run("renderTalk()").includes("食べたい料理は？"));
   run("handleDailyAction('life-talk-check',{})");
@@ -219,7 +219,7 @@ test("screen flow: answer → the follow-up is asked back → check → save →
   run(`handleDailyAction('life-talk-place',{date:${JSON.stringify(pick.date)},recipe:${JSON.stringify(pick.candidate.recipe.id)}})`);
   assert.equal(run(`state.planOverrides[${JSON.stringify(pick.date)}]`), pick.candidate.recipe.id);
   assert.equal(run("state.tasteProfile.session"), null);
-  assert.ok(!run("renderTodayTodos()").includes("わが家のごはん方針"), "not asked again once saved");
+  assert.ok(!run("renderRecordTools()").includes("わが家のごはん方針"), "not asked again once saved");
 });
 
 test("a decided (confirmed) dinner is never replaced by the suggestion", () => {
@@ -800,17 +800,17 @@ test("今夜の4皿 (§64): the mood chips narrow the four right away and do not
   assert.match(run("renderRecipeDetail()"), /data-action="life-request-swap"[\s\S]*がいいと送る/);
 });
 
-test("D: a records-based suggestion shows on the today screen (one at a time, before the extra questions) and can be answered there", () => {
+test("D: a records-based suggestion shows in optional record tools (one at a time, before the extra questions) and can be answered there", () => {
   const run = app();
   run(`state.family=["わたし"]; state.me="わたし"; state.view='today';
     const light = Lifestyle.curated.filter((r) => ProfileTalk.LEANS["taste-light"].match(r)).slice(0, 3);
     state.evaluations = light.map((r, i) => ({ id: "e" + i, recipeId: r.id, cookedAt: addDays(today(), -i - 1), familyRepeatCycles: { わたし: "weekly" } }));`);
-  let html = run("renderTodayTodos()");
+  let html = run("renderRecordTools()");
   assert.ok(html.includes("さっぱりした料理を増やしますか？") && html.includes("3品のうち3品"), "with the count as evidence");
   assert.ok(!html.includes("料理の腕前"), "one extra question at a time");
   run("handleDailyAction('life-talk-evidence',{id:'light',kind:'add',answer:'yes'})");
   assert.equal(run("state.tasteProfile.decisions[me() + '\\u0000taste-light'].via"), "evidence");
-  html = run("renderTodayTodos()");
+  html = run("renderRecordTools()");
   assert.ok(!html.includes("増やしますか？") && html.includes("料理の腕前"), "answered, then the next question comes back");
 });
 

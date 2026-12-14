@@ -67,7 +67,8 @@ test('locked days are shown (peek), not hidden; the shopping tab peeks at the la
   run('state.plus = null; handleDailyAction("life-plus-open", { from: "locked" })');
   const sheet = run('renderPaywall()');
   assert.match(sheet, /今日なに作ろう/);
-  assert.match(sheet, /捨てる食材/);
+  assert.match(sheet, /食材を使い回せる献立/);
+  assert.doesNotMatch(sheet, /元がとれます/);
   assert.match(sheet, /まとめ買い/);
   assert.doesNotMatch(sheet, /1食あたり|毎日の献立|家族で共有/);
   assert.match(sheet, /600円/);
