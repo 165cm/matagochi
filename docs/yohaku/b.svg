@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512" role="img" aria-label="B 台所の相棒">
+  <defs>
+    <radialGradient id="cream" cx="40%" cy="32%" r="70%"><stop stop-color="#fffef7"/><stop offset=".7" stop-color="#fff9e9"/><stop offset="1" stop-color="#f5e5ca"/></radialGradient>
+    <filter id="pencil" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".45 .37" numOctaves="3" seed="4" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.3" result="line"/>
+      <feColorMatrix in="noise" type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".12"/></feComponentTransfer>
+      <feComposite in2="line" operator="in"/><feBlend in2="line" mode="multiply"/>
+    </filter>
+  </defs>
+  <g filter="url(#pencil)" fill="url(#cream)" stroke="#533b30" stroke-width="4.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M35 133C31 79 62 37 109 37C160 36 186 76 183 127C182 153 192 165 207 148L232 116C236 111 239 114 239 120L236 158C230 204 181 218 116 217C64 216 26 193 35 133Z"/>
+    <path d="M207 148L232 116Q240 107 239 120L236 158Q230 151 223 156Q220 147 213 151Z" fill="#f1af56" stroke-width="3.6"/>
+    <path d="M214 149L233 123M223 154L235 126" stroke="#d68a3c" stroke-width="1.6"/>
+    <path d="M223 127Q232 125 239 133L239 117Q238 111 233 115Z" fill="#533b30" stroke="none"/>
+    <path d="M51 138C53 157 73 169 80 156Q83 148 73 141M164 134C164 151 148 166 138 157Q132 151 142 141" stroke-width="4" fill="#fff7e8"/>
+    <g fill="#f5bc90" stroke="none"><ellipse cx="61" cy="122" rx="11" ry="6.5"/><ellipse cx="153" cy="122" rx="11" ry="6.5"/></g>
+    <g fill="#493129" stroke="none"><ellipse cx="77" cy="109" rx="5.6" ry="6.6"/><ellipse cx="137" cy="109" rx="5.6" ry="6.6"/></g>
+    <path d="M100 116Q107 123 114 116" fill="none" stroke-width="3.7"/>
+  </g>
+</svg>

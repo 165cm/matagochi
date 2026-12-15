@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>よはく｜画面配置の試作</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 system-ui,sans-serif;color:var(--foreground,#34271f)}
+main{display:grid;grid-template-columns:minmax(190px,1fr) minmax(336px,390px);gap:18px;align-items:start;max-width:800px;margin:auto}
+nav{display:grid;gap:5px;margin:12px 0}
+button,select{font:inherit;color:inherit;cursor:pointer;min-height:44px;border:0;border-radius:12px;padding:7px 10px;background:transparent;font-weight:650}
+nav button{text-align:left;border:1px solid var(--border,#e7ded4)}
+nav span{font:12px monospace;margin-right:10px;opacity:.75}
+nav [aria-pressed=true]{background:#fce6ce;color:#79351f;border-color:#e6b589}
+label{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer}
+input{accent-color:#b5452c;width:19px;height:19px}
+aside p{font-size:13px;margin:6px 0}
+small{font-size:12px}
+section{background:#fff8ee;color:#2a2420;padding:16px;border-radius:20px;font-family:'Hiragino Maru Gothic ProN',system-ui,sans-serif}
+header,.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header{margin:0 2px 14px;color:#705c50;font-size:13px}
+header strong{font-size:19px;color:#bb442d}
+article{border:1px solid #efe4d6;border-radius:18px;background:#fffdf8;padding:14px}
+h2{font-size:21px;line-height:1.35;margin:0 0 3px}h3{font-size:16px;margin:0}
+mark{background:linear-gradient(transparent 62%,#ffe491 62%)}
+.dish{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;display:block;margin:12px 0 16px}
+.pose{width:56px;flex:none}body.quiet .pose{display:none}
+.meta{color:#705c50;font-size:13px}.row{margin:0 0 16px}
+article button,select{display:block;width:100%;color:#a33a25}
+.primary{background:#bc432d;color:white;font-size:16px}
+.box,select{background:#fff4e6;padding:12px;border-radius:12px;margin:12px 0 16px;color:#493129}
+footer{margin:12px 0 0;text-align:center;color:#796659;font-size:12px}
+@media(max-width:580px){main{display:block}nav{grid-template-columns:repeat(3,1fr);margin:6px 0}nav button{text-align:center;font-size:12px;padding:4px}nav span{display:none}section{max-width:390px;margin:auto;padding:12px}aside p{min-height:42px}article{padding:12px}}
+</style>
+<main>
+<aside><small>STEP 5　／　場面を選んで試す</small><nav aria-label="場面"></nav>
+<label><input type="checkbox" checked>よはくを表示</label>
+<p id="why"></p></aside>
+<section><header><strong>リピごち</strong>12月15日（火）</header><article aria-live="polite"></article><footer>配置の見本です。記録や予定は変わりません。</footer></section>
+</main>
+<script>
+const dish = '<img class="dish" src="../../assets/dishes/starter-51.webp" alt="豚こまの生姜焼き">';
+const poses = {
+  think:'<img class="pose" src="think.svg" alt="">',
+  rewrite:'<img class="pose" src="rewrite.svg" alt="">',
+  rest:'<img class="pose" src="rest.svg" alt="">',
+  note:'<img class="pose" src="note.svg" alt="">'
+};
+const pose = name => poses[name];
+const button = (scene,text,primary=false) => `<button data-scene="${scene}" class="${primary?'primary':''}">${text}</button>`;
+const change = button('confirm','今日は外食・中食にする');
+const scenes = {
+  today:['今夜の提案','料理名と理由の右端に。提案の根拠がなければ、絵もひとことも省きます。',
+    `<h3><mark>今夜の一皿</mark></h3>${dish}<div class="row"><div><h2>豚こまの生姜焼き</h2><mark>ふたりの好物、8日ぶりだよ。</mark><div class="meta">10分 ・ 2人分</div></div>${pose('think')}</div>${button('decided','これにする',true)}${button('easy','今日は疲れた · 10分以内で探す')}${change}`],
+  easy:['10分以内','本人が条件を選んだ後だけ。所要時間は目安と伝え、作らない選択も同じ画面に残します。',
+    `<div class="row"><div><h2>10分以内の候補</h2>調理時間は目安だよ。</div>${pose('think')}</div>${dish}<h3>豚こまの生姜焼き　10分</h3><p>下味の漬け込みなし</p>${button('decided','この料理にする',true)}${button('confirm','今日は作らない')}${button('today','戻る')}`],
+  confirm:['変更の確認','ここではまだ変更しません。先に料理の行き先を見せ、最後のボタンで確定する案です。',
+    `<h2>今日の晩ごはんは？</h2><select aria-label="今夜の過ごし方"><option>外食</option><option>テイクアウト</option><option>デリバリー</option><option>あるもので</option></select><label><input id="shift" type="checkbox" checked>次に作る日へずらす</label><div class="box" id="impact" aria-live="polite"></div>${button('apply','この内容で決める',true)}${button('cancel','やめる')}`],
+  moved:['移動した日','移動した時は休む絵より書き直す絵を優先。日付は文字で残します。',
+    `<div class="row"><div><h2>今日は<span class="kind"></span></h2>豚こまの生姜焼きは<br><b>12/16（水）</b>に移したよ。</div>${pose('rewrite')}</div>${button('today','見本の最初に戻る')}`],
+  rest:['休む日','移動なしで休みを決めた時。励ましや採点はせず、気が変わった時の入口を残します。',
+    `<div class="row"><div><h2>今日は<span class="kind"></span></h2>今夜の料理は予定から外したよ。</div>${pose('rest')}</div>${button('today','今夜は料理する',true)}`],
+  saved:['好みの保存','「毎週」を保存した直後の例。次に出す日の確約や、追加の評価のお願いはしません。',
+    `<h3><mark>今日作った料理</mark></h3>${dish}<h2>豚こまの生姜焼き</h2><div class="box row"><div>次に食べたい頃を<br><b>「毎週」</b>で覚えたよ。</div>${pose('note')}</div>${button('rate','好みを変更する')}`],
+  decided:['今夜の決定','決めたら料理と次の操作だけに。買い物のチェック中や調理中も、よはくは出しません。',
+    `<h3><mark>今夜の一皿</mark></h3>${dish}<h2>豚こまの生姜焼き</h2><p class="meta">10分 ・ 2人分</p>${button('cook','作り方を見る',true)}${change}`],
+  cook:['調理中','手順を隠さないよう、キャラクターやコメントは置きません。ここでは最初の手順だけ抜粋。',
+    `<h2>豚こまの生姜焼き</h2><div class="box"><b>下ごしらえ</b><p>玉ねぎを薄切りにする。しょうが・しょうゆ・みりん・料理酒を混ぜておく。</p></div>${button('decided','今夜の一皿に戻る')}`],
+  rate:['好みの入力','入力中は黙って待ちます。見本では「毎週」の保存を試せます。',
+    `<h2>次はいつ食べたい？</h2><p>豚こまの生姜焼き</p>${button('saved','毎週',true)}${button('saved','やめる')}`]
+};
+const nav=document.querySelector('nav');
+const card=document.querySelector('article');
+nav.innerHTML=Object.entries(scenes).slice(0,6).map(([key,[title]],index)=>button(key,`<span>0${index+1}</span>${title}`)).join('');
+let current='today', previous='today', kind='外食';
+function show(key){
+  if(key==='cancel') key=previous;
+  if(key==='apply'){
+    kind=card.querySelector('select').value;
+    key=card.querySelector('#shift').checked?'moved':'rest';
+  }
+  if(key==='confirm' && current!=='confirm') previous=current;
+  current=key;
+  const [,reason,content]=scenes[key];
+  document.querySelector('#why').textContent=reason;
+  card.innerHTML=content;
+  card.querySelectorAll('.kind').forEach(item=>item.textContent=kind);
+  nav.querySelectorAll('button').forEach(item=>item.setAttribute('aria-pressed',item.dataset.scene===key));
+  if(key==='confirm'){
+    card.querySelector('select').value=kind;
+    const shift=card.querySelector('#shift');
+    shift.onchange=()=>document.querySelector('#impact').innerHTML=shift.checked?'豚こまの生姜焼き<br><b>12/15（火） → 12/16（水）</b><br>移動先に決まった料理はありません。':'豚こまの生姜焼きを今夜の予定から外します。ほかの日は変わりません。';
+    shift.onchange();
+  }
+}
+document.querySelector('aside input').onchange=event=>document.body.classList.toggle('quiet',!event.target.checked);
+document.addEventListener('click',event=>{
+  const target=event.target.closest('button');
+  if(!target)return;
+  if(nav.contains(target) && ['moved','rest'].includes(target.dataset.scene))kind='外食';
+  show(target.dataset.scene);
+});
+show('today');
+</script>
+</html>

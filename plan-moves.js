@@ -50,7 +50,7 @@ function placeEntry(entry, to) {
 // early：はみ出す料理は、次の自炊日を待たずに、いちばん近いお休みの曜日（例：土曜）に作る。
 function restDay(date) {
   const slot = state.mealSlots?.[date];
-  return !slot && !(prestartUntil() && date < prestartUntil()) && !cooksOn(date);
+  return !slot && !state.planOverrides?.[date] && !(prestartUntil() && date < prestartUntil()) && !cooksOn(date);
 }
 // floor：この日より前には置かない（過ぎた日の「作れなかった」は、今日から先へ）。
 function shiftMoves(date, { early = false, floor = "" } = {}) {
@@ -61,7 +61,7 @@ function shiftMoves(date, { early = false, floor = "" } = {}) {
     if (floor && d < floor) { n -= 1; continue; }
     if (!cooksOn(d)) {
       // お休みの曜日に作るのは、買った料理（確定）だけ。そこで押し出しはおしまい。
-      if (early && carry.slot && restDay(d)) { moves.push({ entry: carry, from, to: d, rest: true }); break; }
+      if (early && carry.slot && restDay(d)) { moves.push({ entry: carry, from, to: d, rest: true }); return moves; }
       continue;
     }
     const next = dayEntry(d);
@@ -69,7 +69,7 @@ function shiftMoves(date, { early = false, floor = "" } = {}) {
     from = d;
     carry = next;
   }
-  return moves;
+  return carry ? [] : moves;
 }
 // 買い物のまとまり（リズム）の外へはみ出す料理（例：金曜の分が来週の月曜へ）。
 function spillOf(date, moves) {
@@ -133,20 +133,25 @@ function renderSkipPanel(date) {
   const when = date === today() ? "今日" : `${formatDate(date)}（${weekdayLabel(date)}）`;
   return `<section class="skip-panel" tabindex="-1" aria-label="${when}の晩ごはんを外食・中食にする">
     <p class="skip-q"><b>${when}</b>の晩ごはんは？</p>
-    <div class="skip-kinds">${SKIP_KINDS.map((k) => `<button type="button" class="skip-kind" data-action="life-skip-kind" data-date="${date}" data-kind="${k.id}"><span aria-hidden="true">${k.icon}</span>${k.label}</button>`).join("")}</div>
+    <div class="skip-kinds">${SKIP_KINDS.map((kind) => `<label class="skip-kind"><input type="radio" name="skip-kind" value="${kind.id}" ${kind.id === "out" ? "checked" : ""}>${kind.label}</label>`).join("")}</div>
     ${shops.length ? `<p class="skip-shops">いつものお店：${shops.map(escapeHtml).join("・")}</p>` : ""}
     ${entry ? (() => {
-      const spill = spillOf(date, shiftMoves(date));
-      const early = spill && shiftMoves(date, { early: true }).find((m) => m.rest);
+      const moves = shiftMoves(date);
+      const spill = spillOf(date, moves);
+      const earlyMoves = spill ? shiftMoves(date, { early: true }) : [];
+      const early = earlyMoves.find((move) => move.rest);
       const f = spill && Lifestyle.freshness(spill.entry.recipe);
       const day = (d) => `${formatDate(d)}（${weekdayLabel(d)}）`;
-      if (!spill) return `<label class="skip-shift"><input type="checkbox" id="skip-shift" checked><span>「${escapeHtml(entry.recipe.title)}」は次に作る日へずらす<small>${entry.slot ? "買った材料をむだにしません。あとの料理も1日ずつ後ろへ。" : "選んだ料理を残します。"}</small></span></label>`;
+      if (!moves.length) return `<p>30日以内に空きがありません。決めると「${escapeHtml(entry.recipe.title)}」だけが予定から外れます。</p>`;
+      const firstMove = (list) => list.length > 1 ? `「${escapeHtml(entry.recipe.title)}」は${day(list[0].to)}へ。` : "";
+      if (!spill) return `<label class="skip-shift"><input type="checkbox" id="skip-shift" checked><span>「${escapeHtml(entry.recipe.title)}」を${day(moves[0].to)}へずらす<small>${moves.length > 1 ? "後ろの料理も順にずれます。" : ""}外すと、この日の料理は予定から外れます。</small></span></label>`;
       const opt = (value, checked, title, note) => `<label class="skip-mode"><input type="radio" name="skip-mode" value="${value}" ${checked ? "checked" : ""}><span><b>${title}</b>${note ? `<small>${note}</small>` : ""}</span></label>`;
       return `<fieldset class="skip-modes"><legend>決まっていた料理は？</legend>
-        ${early ? opt("early", true, `1日ずつ後ろにずらして、<u>${weekdayLabel(early.to)}曜日</u>も料理する（おすすめ）`, `「${escapeHtml(early.entry.recipe.title)}」を${day(early.to)}に。買った材料を早めに使いきれます。`) : ""}
-        ${opt("carry", !early, `次の自炊日まで持ち越す`, `「${escapeHtml(spill.entry.recipe.title)}」は${day(spill.to)}に。次の献立はその日から始まり、この分は買い物リストに入りません。${f.urgency >= 3 ? `<br>🧊 ${f.label}は日持ちしないので、冷凍しておくと安心です。` : ""}`)}
+        ${early ? opt("early", true, `1日ずつ後ろにずらして、<u>${weekdayLabel(early.to)}曜日</u>も料理する（おすすめ）`, `${firstMove(earlyMoves)}「${escapeHtml(early.entry.recipe.title)}」を${day(early.to)}に。買った材料を早めに使いきれます。`) : ""}
+        ${opt("carry", !early, `次の自炊日まで持ち越す`, `${firstMove(moves)}「${escapeHtml(spill.entry.recipe.title)}」は${day(spill.to)}に。次の献立はその日から始まり、この分は買い物リストに入りません。${f.urgency >= 3 ? `<br>🧊 ${f.label}は日持ちしないので、冷凍しておくと安心です。` : ""}`)}
         ${opt("none", false, "ずらさない", "この日の料理はなしにします。")}</fieldset>`;
     })() : ""}
+    ${dailyButton("life-skip-kind", "この内容で決める", `data-date="${date}"`, true)}
     <button type="button" class="text-button" data-action="life-skip-close">やめる</button></section>`;
 }
 // ----- 作れなかった（過ぎた日の申告。2026-11-20 のユーザーの依頼） -----
@@ -219,17 +224,24 @@ function handlePlanMoveAction(action, data) {
   else if (action === "life-skip") { skipDate = data.date; swapDate = ""; moreDate = ""; }
   else if (action === "life-skip-close") skipDate = "";
   else if (action === "life-skip-kind") {
+    const kind = data.kind || globalThis.document?.querySelector?.('input[name="skip-kind"]:checked')?.value;
+    if ((!data.kind && skipDate !== data.date) || !SKIP_KINDS.some(item => item.id === kind)) return true;
     const before = dailyShopping();
     const doc = globalThis.document;
     const picked = doc?.querySelector?.('input[name="skip-mode"]:checked')?.value;
     const box = doc?.querySelector?.("#skip-shift");
-    const mode = data.mode || (data.shift !== undefined ? (data.shift === "false" ? "none" : "early") : picked || (box && !box.checked ? "none" : "early"));
-    const { moved, to, count, spill, rest } = skipDay(data.date, data.kind, mode);
+    const mode = data.mode || (data.shift !== undefined ? (data.shift === "false" ? "none" : "early") : picked || (box?.checked ? "carry" : "none"));
+    const { moved, to, count, spill, rest } = skipDay(data.date, kind, mode);
     skipDate = "";
-    trackDaily("meal_skipped", { kind: data.kind, shifted: !!to });
+    trackDaily("meal_skipped", { kind, shifted: !!to });
     changedShopping(before);
-    saveState();
-    showToast(moved && to ? `「${moved}」は${formatDate(to)}（${weekdayLabel(to)}）へ。${rest ? `「${rest.entry.recipe.title}」は${formatDate(rest.to)}（${weekdayLabel(rest.to)}）に作ります。` : spill ? `「${spill.entry.recipe.title}」は${formatDate(spill.to)}（${weekdayLabel(spill.to)}）に持ち越しました。` : count > 1 ? "あとの料理も1日ずつずらしました。" : ""}` : `${SKIP_OF[data.kind]?.label || "お休み"}にしました。`);
+    const saved = saveState();
+    const message = moved && to ? `「${moved}」は${formatDate(to)}（${weekdayLabel(to)}）へ。${rest ? `「${rest.entry.recipe.title}」は${formatDate(rest.to)}（${weekdayLabel(rest.to)}）に作ります。` : spill ? `「${spill.entry.recipe.title}」は${formatDate(spill.to)}（${weekdayLabel(spill.to)}）に持ち越しました。` : count > 1 ? "あとの料理も1日ずつずらしました。" : ""}` : `${SKIP_OF[kind]?.label || "お休み"}にしました。`;
+    if (saved && state.view === "today" && data.date === today()) {
+      renderWithTodayFeedback({ date: data.date, to, message: to ? message : "また次の晩ごはんで" });
+      return true;
+    }
+    if (saved) showToast(message);
   } else if (action === "life-move") {
     const before = dailyShopping();
     const message = swapDays(dailyPlan(), data.date, data.dir === "up" ? -1 : 1);
@@ -237,5 +249,6 @@ function handlePlanMoveAction(action, data) {
     if (message) { changedShopping(before); saveState(); showToast(message); }
   }
   render();
+  if (action === "life-skip") globalThis.document?.querySelector?.(".skip-panel")?.focus?.();
   return true;
 }

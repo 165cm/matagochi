@@ -1,5 +1,5 @@
-const CACHE_NAME = "ripigochi-v260";
-const APP_VERSION = "20261214-easier-dinner";
+const CACHE_NAME = "ripigochi-v261";
+const APP_VERSION = "20261215-yohaku-today";
 const CORE_ASSETS = [
   "./assets/dish-picks/shogayaki.webp",
   "./assets/dish-picks/karaage.webp",
@@ -27,7 +27,7 @@ const CORE_ASSETS = [
   ...["teriyaki","tomato-pasta","porkkimchi","kinoko-udon","tofu-egg","tomato-cheese"].map(n => `./assets/dishes/${n}.webp`),
   ...["03", "04", "07", "08", "09", "10", "11", "12", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "51", "52", "53", "54", "55", "59", "60", "61", "62", "65", "66", "67", "69", "70", "71", "75", "76", "77", "78", "83", "84", "85", "86", "87", "90", "91", "92", "93", "94", "95", "96", "56", "57", "58", "63", "64", "68", "72", "73", "74", "79", "80", "81", "82", "88", "89", "97", "98"].map(n => `./assets/dishes/starter-${n}.webp`),
   ...["rice","noodle","bread","okazu"].map(n => `./assets/dishes/fallback-${n}.webp`),
-  ...["normal","wave","popup","open","wait","bowl","happy"].map(n => `./assets/yohaku/${n}.webp?v=${APP_VERSION}`),
+  ...["normal","wave","popup","open","wait","bowl","happy", "think", "rewrite", "rest", "note"].map(n => `./assets/yohaku/${n}.webp?v=${APP_VERSION}`),
   `./starter-recipes.js?v=${APP_VERSION}`,
   `./skills.js?v=${APP_VERSION}`,
   `./aisles.js?v=${APP_VERSION}`,

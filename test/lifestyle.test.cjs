@@ -937,6 +937,44 @@ test("freshness: perishable, hard-to-freeze food goes first after shopping", () 
   assert.match(plan.find((d) => L.freshness(d.candidate.recipe).urgency >= 3).candidate.reasons.join(), /日持ちしないので早めに/);
 });
 
+test("Today confirms the chosen skip kind and shows feedback only on the saved render", () => {
+  for (const shift of [true, false]) {
+    const run = app();
+    run(`state.onboarded=true; state.view="today"; state.rhythm=null;
+      confirmDaily({date:today()}, allDinnerRecipes()[0]);
+      render=()=>{globalThis.screenHtml=renderToday()};
+      saveState=()=>true;
+      handleDailyAction("life-skip",{date:today()})`);
+    assert.match(run("screenHtml"), /この内容で決める/);
+    assert.doesNotMatch(run("screenHtml"), /yohaku-think/);
+    assert.ok(run("screenHtml.includes(formatDate(shiftMoves(today())[0].to))"));
+    run('handleDailyAction("life-skip-close",{})');
+    assert.equal(run("state.mealSlots[today()].status"), "confirmed");
+    run(`handleDailyAction("life-skip",{date:today()});
+      document.querySelector=selector=>selector.includes("skip-kind") ? {value:"deli"} : selector==="#skip-shift" ? {checked:${shift}} : null;
+      handleDailyAction("life-skip-kind",{date:today()})`);
+    assert.equal(run("state.mealSlots[today()].kind"), "deli");
+    assert.match(run("screenHtml"), shift ? /yohaku-rewrite/ : /yohaku-rest/);
+    assert.doesNotMatch(run("renderToday()"), /yohaku-rewrite|yohaku-rest/);
+  }
+});
+
+test("Today hides the suggestion behind other panels and only acknowledges saved quick ratings", () => {
+  const run = app();
+  run(`state.onboarded=true; state.view="today"; const meal=allDinnerRecipes()[0];
+    dailyPlan=()=>[{date:today(),candidate:{recipe:meal,hint:"10分で作れます"}}]`);
+  assert.match(run("renderToday()"), /yohaku-think/);
+  assert.doesNotMatch(run("swapDate=today();renderToday()"), /yohaku-think/);
+  run(`swapDate=""; state.mealSlots[today()]={date:today(),status:"cooked",recipe:meal};
+    const recordId="meal-"+today();
+    state.evaluations=[{id:recordId,recipeId:meal.id,cookedAt:today(),familyRepeatCycles:{}}];
+    raterNames=()=>["自分"];render=()=>{globalThis.screenHtml=renderToday()};
+    const rate=()=>handleDailyAction("life-rate",{id:recordId,member:"自分",cycle:"weekly",quick:"1"})`);
+  assert.doesNotMatch(run("saveState=()=>false;rate();screenHtml"), /yohaku-note/);
+  assert.match(run("saveState=()=>true;rate();screenHtml"), /yohaku-note/);
+  assert.doesNotMatch(run("renderToday()"), /yohaku-note/);
+});
+
 test("eating out moves the bought dinners back a day; neighbours can swap", () => {
   const run = app();
   run(`state.onboarded=true;state.rhythm=null;const rs=allDinnerRecipes().slice(0,3);[0,1,2].forEach(i=>{confirmDaily({date:addDays(today(),i)},rs[i]);state.mealSlots[addDays(today(),i)].updatedAt="2026-01-01T00:00:00.000Z"});state.shopDone={x:"2026-01-02T00:00:00.000Z"};globalThis.T=rs.map(r=>r.title)`);
@@ -954,6 +992,20 @@ test("eating out moves the bought dinners back a day; neighbours can swap", () =
   assert.equal(run("state.mealSlots[addDays(today(),3)].status+state.mealSlots[addDays(today(),3)].kind+(state.mealSlots[addDays(today(),4)]?.status||'none')"), "offdelinone", "without shifting, the dinner is dropped");
 });
 
+test("a full 30-day window never overwrites the final dinner with a partial shift", () => {
+  const run = app();
+  run(`state.onboarded=true; state.rhythm=null; skipDate=today();
+    for(let offset=0;offset<=30;offset++){
+      const date=addDays(today(),offset);
+      state.mealSlots[date]={date,status:"confirmed",recipe:Lifestyle.starters[offset]};
+    }
+    const future=()=>JSON.stringify(Object.values(state.mealSlots).filter(slot=>slot.date>today()));
+    const before=future()`);
+  assert.match(run("renderSkipPanel(today())"), /30日以内に空きがありません/);
+  assert.equal(run('skipDay(today(),"out","carry").count'), 0);
+  assert.ok(run("future()===before"));
+});
+
 test("eating out on a weekday rhythm: cook the extra dinner on Saturday (recommended) or carry it to next week", () => {
   // 月曜の昼に固定する（週の途中だと「今のまとまり」が3日より短く、2日目・3日目の外食を試せない）。
   const setup = () => {
@@ -967,6 +1019,8 @@ test("eating out on a weekday rhythm: cook the extra dinner on Saturday (recomme
   const sat = run(`addDays("${b[0][b[0].length - 1]}",1)`);
   run(`skipDate="${b[0][1]}"`);
   const panel = run(`renderSkipPanel("${b[0][1]}")`);
+  const firstDestination = run("formatDate(B[0].dates[2])");
+  assert.equal(panel.split(firstDestination).length - 1, 2, "both options show where the first dinner goes");
   assert.match(panel, /value="early" checked[\s\S]*<u>土曜日<\/u>も料理する（おすすめ）[\s\S]*value="carry"[\s\S]*次の自炊日まで持ち越す[\s\S]*value="none"/, "recommend Saturday, keep carry and none");
   run(`handleDailyAction("life-skip-kind",{date:"${b[0][1]}",kind:"out",mode:"early"})`);
   const s1 = JSON.parse(run(`JSON.stringify(state.mealSlots["${sat}"])`));

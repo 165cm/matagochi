@@ -1499,7 +1499,7 @@ function renderSwapChoices() {
   const removedNow = swapRemoved.map(swapEntry).filter((e) => !e.bulk).map((e) => allDinnerRecipes().find((r) => r.id === e.id)).filter(Boolean);
   const [pose, words] = easyTonight && !swapRemoved.length ? ["normal", cards.length ? (reuse.length ? "買ってある食材を優先したよ。分量も確認してね" : "今夜は手早く。時間は目安だよ") : "無理せず、今日はお休みでも大丈夫"] : swapSecretary({ ev, learned, removed: removedNow, cards, mood });
   const less = learned.length ? `<div class="swap-less"><span>少なめ：</span>${learned.map((k) => `<button type="button" class="swap-less-chip" data-action="life-swap-unlearn" data-key="${k}" aria-label="${escapeAttr(swapWord(k))}を少なめにするのをやめる">${escapeHtml(swapWord(k))} ✕</button>`).join("")}</div>` : "";
-  const status = viewer ? "" : `<div class="swap-status" role="status">${yohaku(pose, "swap-yohaku")}<div class="swap-talk"><p class="swap-bubble">${escapeHtml(words)}</p>${less}</div>${swapRemoved.length ? `<button type="button" class="link-inline swap-undo" data-action="life-swap-undo">↩ 戻す</button>` : ""}</div>`;
+  const status = viewer ? "" : `<div class="swap-status" role="status">${yohaku(easyTonight ? "think" : pose, "swap-yohaku")}<div class="swap-talk"><p class="swap-bubble">${escapeHtml(words)}</p>${less}</div>${swapRemoved.length ? `<button type="button" class="link-inline swap-undo" data-action="life-swap-undo">↩ 戻す</button>` : ""}</div>`;
   // 下の操作の場所：「🔄 別の4皿」（特徴は学ばない）。決めるのは、写真からレシピを開いて「この料理にする」。
   const nav = viewer || !cards.length ? "" : `<div class="swap-nav">${left ? `<button type="button" class="secondary-button swap-more" data-action="life-swap-remove-all">🔄 別の${swapSize()}皿</button>` : `<p class="swap-end small" role="status">読み込み済みの候補はここまで（${list.length}品）</p>`}</div>`;
   // 時間・材料を確かめれば選べる自分のレシピは、閉じた1行に（確認すれば選べるので隠さない）。
@@ -1511,7 +1511,7 @@ function renderSwapChoices() {
 }
 // Photo when we have one, otherwise a warm tile with a staple emoji (clearly labelled as an image).
 // よはく：画面の余白にこっそり住んでいるキャラクター。1画面に1匹まで、文字やボタンには重ねない。
-const YOHAKU = Object.fromEntries(["normal", "wave", "popup", "open", "wait", "bowl", "happy"].map((k) => [k, `assets/yohaku/${k}.webp`]));
+const YOHAKU = Object.fromEntries(["normal", "wave", "popup", "open", "wait", "bowl", "happy", "think", "rewrite", "rest", "note"].map((k) => [k, `assets/yohaku/${k}.webp`]));
 function yohaku(pose, cls = "") {
   return `<img class="yohaku yohaku-${pose} ${cls}" src="${YOHAKU[pose]}?v=${typeof APP_VERSION === "undefined" ? "" : APP_VERSION}" alt="" aria-hidden="true" decoding="async" draggable="false">`;
 }
@@ -1550,6 +1550,28 @@ function prestartPick() {
   return rows[h % rows.length];
 }
 // 今日タブ：今夜の一品 → 今日やること（あるときだけ）→ 明日の一行。それ以外は献立タブへ。
+let todayFeedback = null;
+function renderWithTodayFeedback(feedback) {
+  todayFeedback = state.view === "today" ? feedback : null;
+  try { render(); } finally { todayFeedback = null; }
+}
+function tonightDetails(recipe, reason, slot, locked) {
+  const cooked = slot?.status === "cooked";
+  const suggest = !locked && !cooked && slot?.status !== "confirmed" && reason && !swapDate && !skipDate;
+  const meta = [recipe.planning?.minutes ? `${recipe.planning.minutes}分` : "", /好物|日ぶり/.test(reason) ? "" : bothLike(recipe) ? "😋 ふたりとも好き" : lastEatenLabel(recipe) === "はじめて" ? "はじめての一皿" : lastEatenLabel(recipe)].filter(Boolean);
+  return `${dishTile(recipe, "tonight-photo")}
+    <div class="${suggest ? "tonight-companion tonight-suggestion" : ""}"><div>
+      <h3 class="tonight-title">${recipeTitleHtml(recipe)}</h3>
+      ${reason && !cooked ? `<p class="tonight-reason hand"><span class="marker">${escapeHtml(reason)}</span></p>` : ""}
+      <p class="tonight-meta">${meta.map(escapeHtml).join(" · ")}</p>
+    </div>${suggest ? yohaku("think") : ""}</div>
+    ${cooked ? renderTonightQuickRate(today(), recipe) : ""}`;
+}
+function tonightOff(slot) {
+  const feedback = todayFeedback?.date === today() && slot?.status === "off" ? todayFeedback : null;
+  if (!feedback) return `<p class="tonight-off">${SKIP_OF[slot?.kind]?.icon || "🌙"} また次の晩ごはんで</p>`;
+  return `<div class="tonight-off tonight-companion" role="status"><span>${escapeHtml(feedback.message)}</span>${yohaku(feedback.to ? "rewrite" : "rest")}</div>`;
+}
 function renderToday() {
   const plan = dailyPlan();
   const day = plan[0],
@@ -1583,7 +1605,7 @@ function renderToday() {
   const tomorrowOff = tomorrow?.off || tomorrow?.slot?.status === "off";
   return `
   <section class="hero-card today-dish tonight-card"><div class="tonight-head"><p class="tonight-label"><span class="marker">${label}</span></p><p class="today-date">${formatDate(today())}（${weekdayLabel(today())}）· ${servings}人分</p></div>
-    ${ pick ? `${dishTile(pick.recipe, "tonight-photo")}<h3 class="tonight-title">${recipeTitleHtml(pick.recipe)}</h3><p class="tonight-reason hand"><span class="marker">${pick.chosen ? "✋ 自分で選んだ一皿" : pick.buy ? `🧺 買い足しは${pick.buy}品ほど` : "🧺 家にある物で作れそう"}</span></p><p class="tonight-meta">${[pick.recipe.planning?.minutes ? `⏱ ${pick.recipe.planning.minutes}分` : "", pick.chosen && pick.buy ? `買い足し ${pick.buy}品ほど` : ""].filter(Boolean).map(escapeHtml).join(" · ")}</p>` : pre ? `<p class="tonight-off">🛒 最初の買い物は <b>${firstBlock ? deadlineLabel(firstBlock.shopAt) : ""}</b></p>` : locked ? `<p class="tonight-off">${LOCK_TITLE} ${tip("無料は週3日まで")}</p>` : off ? `<p class="tonight-off">${SKIP_OF[slot?.kind]?.icon || "🌙"} また次の晩ごはんで</p>` : recipe ? `${dishTile(recipe, "tonight-photo")}<h3 class="tonight-title">${recipeTitleHtml(recipe)}</h3>${reason && slot?.status !== "cooked" ? `<p class="tonight-reason hand"><span class="marker">${escapeHtml(reason)}</span></p>` : ""}<p class="tonight-meta">${[recipe.planning?.minutes ? `⏱ ${recipe.planning.minutes}分` : "", /好物|日ぶり/.test(reason) ? "" : bothLike(recipe) ? "😋 ふたりとも好き" : lastEatenLabel(recipe) === "はじめて" ? "はじめての一皿" : lastEatenLabel(recipe)].filter(Boolean).map(escapeHtml).join(" · ")}</p>${slot?.status === "cooked" ? renderTonightQuickRate(today(), recipe) : ""}` : '<p class="tonight-off">条件に合う料理が見つかりません。</p>'}
+    ${ pick ? `${dishTile(pick.recipe, "tonight-photo")}<h3 class="tonight-title">${recipeTitleHtml(pick.recipe)}</h3><p class="tonight-reason hand"><span class="marker">${pick.chosen ? "✋ 自分で選んだ一皿" : pick.buy ? `🧺 買い足しは${pick.buy}品ほど` : "🧺 家にある物で作れそう"}</span></p><p class="tonight-meta">${[pick.recipe.planning?.minutes ? `⏱ ${pick.recipe.planning.minutes}分` : "", pick.chosen && pick.buy ? `買い足し ${pick.buy}品ほど` : ""].filter(Boolean).map(escapeHtml).join(" · ")}</p>` : pre ? `<p class="tonight-off">🛒 最初の買い物は <b>${firstBlock ? deadlineLabel(firstBlock.shopAt) : ""}</b></p>` : locked ? `<p class="tonight-off">${LOCK_TITLE} ${tip("無料は週3日まで")}</p>` : off ? tonightOff(slot) : recipe ? tonightDetails(recipe, reason, slot, locked) : '<p class="tonight-off">条件に合う料理が見つかりません。</p>'}
     ${slot?.status === "confirmed" ? conditionWarning(recipe, today()) : ""}
     ${preBuy.length ? `<p class="tonight-meta tonight-prebuy">🧺 買い足す物（目安）：${preBuy.map(escapeHtml).join("・")}</p>` : ""}
     ${actions || (!off && !slot) ? `<div class="tonight-actions">${actions}${!isViewer() && !locked && !off && !pre && slot?.status !== "cooked" && recipe ? `<button type="button" class="text-button easy-tonight" data-action="life-swap" data-easy="true" data-date="${today()}">今日は疲れた · 10分以内で探す</button>` : ""}${!isViewer() && !locked && !off && !pre && slot?.status !== "cooked" && recipe ? `<button class="text-button" data-action="life-skip" data-date="${today()}">🍽 今日は外食・中食にする</button>` : ""}</div>` : ""}
@@ -1611,10 +1633,11 @@ function renderTonightQuickRate(date, recipe) {
   const growth = allDone && isLove ? (times >= 2 ? `<span class="qr-growth is-staple">🏆 わが家の定番（${times}回目）</span>` : `<span class="qr-growth">🌱 あと1回作ると「🏆 わが家の定番」入り！</span>`) : "";
   if (allDone) {
     const summary = names.map((n) => `${escapeHtml(n)}：${escapeHtml(CYCLE_CHOICES.find((c) => c.cycle === e.familyRepeatCycles[n])?.label || "")}`).join(" · ");
-    return `<div class="tonight-quick-rate is-done" role="region" aria-label="次に食べたい頃"><div class="qr-done-line"><span>✨ 次は <b>${summary}</b> 頃</span><button type="button" class="text-button qr-edit" data-action="life-edit-record" data-id="${escapeAttr(e.id)}">メモ・写真 ›</button></div>${growth}</div>`;
+    const justSaved = todayFeedback?.ratedId && todayFeedback.ratedId === e.id;
+    return `<div class="tonight-quick-rate is-done${justSaved ? " tonight-companion" : ""}" role="region" aria-label="次に食べたい頃"><div><div class="qr-done-line"><span>次に食べたい頃：<b>${summary}</b></span><button type="button" class="text-button qr-edit" data-action="life-edit-record" data-id="${escapeAttr(e.id)}">メモ・写真 ›</button></div>${growth}</div>${justSaved ? yohaku("note") : ""}</div>`;
   }
   return `<div class="tonight-quick-rate" role="region" aria-label="次に食べたい頃"><p class="qr-head"><span>🍽 次はいつ食べたい？${names.length > 1 ? `（<b>${escapeHtml(who)}</b>）` : ""}</span><button type="button" class="text-button qr-edit" data-action="life-edit-record" data-id="${escapeAttr(e.id)}">写真・メモ ›</button></p>
-    <div class="rv-chips qr-chips" role="group" aria-label="${escapeAttr(`${who}：次に食べたい頃`)}">${REVIEW_CHOICES.map(([c, icon, label]) => `<button type="button" class="rv-chip" data-action="life-rate" data-id="${escapeAttr(e.id)}" data-member="${escapeAttr(who)}" data-cycle="${c}" aria-pressed="${cur === c}"><span aria-hidden="true">${icon}</span><small>${label}</small></button>`).join("")}</div></div>`;
+    <div class="rv-chips qr-chips" role="group" aria-label="${escapeAttr(`${who}：次に食べたい頃`)}">${REVIEW_CHOICES.map(([c, icon, label]) => `<button type="button" class="rv-chip" data-action="life-rate" data-quick="1" data-id="${escapeAttr(e.id)}" data-member="${escapeAttr(who)}" data-cycle="${c}" aria-pressed="${cur === c}"><span aria-hidden="true">${icon}</span><small>${label}</small></button>`).join("")}</div></div>`;
 }
 let recordToolsOpen = false;
 function renderRecordTools() {
@@ -3065,6 +3088,7 @@ function handleDailyAction(action, data) {
   // 📮 わたしの食卓レビュー（table-review.js。APP_MAP §82）
   if (action.startsWith("review-") && typeof handleTableReviewAction === "function" && handleTableReviewAction(action, data)) return true;
   const oldView = state.view;
+  let ratedId = "";
   if (!action.startsWith("life-")) return false;
   if (handleHouseholdAction(action, data)) return true;
   if (handleSkillQuizAction(action, data)) return true;
@@ -3600,7 +3624,8 @@ function handleDailyAction(action, data) {
       else if (!left.length) {
         e.personalPreference = true; e.preferencePending = false;
         preferencePromptId = "";
-        showToast(stapleMsg || (bothLike({id:e.recipeId}) ? "ふたりとも好き！ちょうどいい頃に、また提案します。" : "記録しました。えらんだ頃に、また提案します。"));
+        if (state.view === "today" && data.quick) ratedId = e.id;
+        else showToast(stapleMsg || (bothLike({id:e.recipeId}) ? "ふたりとも好き！ちょうどいい頃に、また提案します。" : "記録しました。えらんだ頃に、また提案します。"));
       }
     }
   }
@@ -3941,7 +3966,7 @@ function handleDailyAction(action, data) {
       };
     }
   }
-  saveState({
+  const savedLocally = saveState({
     scheduleSync: ![
       "life-next",
       "life-quick",
@@ -3958,7 +3983,8 @@ function handleDailyAction(action, data) {
       "life-review",
     ].includes(action),
   });
-  render();
+  if (savedLocally && ratedId) renderWithTodayFeedback({ ratedId });
+  else render();
   if (action === "life-add-item") document.querySelector("#manual-name")?.focus();
   if (action === "life-pantry-toggle") [...document.querySelectorAll('[data-action="life-pantry-toggle"]')].find(el => el.dataset.name === data.name)?.focus({preventScroll:true});
   if (action === "life-equipment-toggle") [...document.querySelectorAll('[data-action="life-equipment-toggle"]')].find(el => el.dataset.name === data.name)?.focus({preventScroll:true});

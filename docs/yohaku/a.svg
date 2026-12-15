@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512" role="img" aria-label="A いつものよはく">
+  <defs>
+    <radialGradient id="ivory" cx="43%" cy="35%" r="66%"><stop stop-color="#fffef9"/><stop offset=".72" stop-color="#fcf8ef"/><stop offset="1" stop-color="#f3e5d1"/></radialGradient>
+    <filter id="paper" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".39 .57" numOctaves="3" result="grain"/>
+      <feDisplacementMap in="SourceGraphic" in2="grain" scale="3" result="ink"/>
+      <feColorMatrix in="grain" type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".17"/></feComponentTransfer>
+      <feComposite in2="ink" operator="in"/><feBlend in2="ink" mode="multiply"/>
+    </filter>
+  </defs>
+  <g filter="url(#paper)" stroke="#624536" stroke-width="3.7" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#ivory)" d="M58 132C39 86 65 26 113 24C165 20 189 71 185 117C193 125 208 141 199 149Q192 156 180 147Q179 180 201 201L222 218Q224 222 218 223C155 229 76 213 64 156C46 170 37 154 58 132Z"/>
+    <path d="M62 151Q64 142 70 140M181 146Q178 141 173 138" fill="none" stroke-width="2.5"/>
+    <path d="M179 221Q180 215 186 211Q182 201 193 201L195 194L221 217Q227 223 217 223Z" fill="#efad5e" stroke-width="2.7"/>
+    <path d="M186 211L212 218M193 202L215 218" fill="none" stroke="#ce813c" stroke-width="1.2"/>
+    <path d="M208 206Q212 214 205 223L220 223Q226 222 221 217Z" fill="#604234" stroke="none"/>
+    <g fill="#f4bc97" stroke="none"><ellipse cx="75" cy="114" rx="11" ry="8"/><ellipse cx="160" cy="111" rx="11" ry="8"/></g>
+    <g fill="#54392c" stroke="none"><ellipse cx="89" cy="101" rx="5" ry="5.8"/><ellipse cx="145" cy="99" rx="5" ry="5.8"/></g>
+    <path d="M112 108Q117 112 123 107" fill="none" stroke-width="3"/>
+  </g>
+</svg>
