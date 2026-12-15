@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512" role="img" aria-label="C ひと筆のよはく">
+  <g stroke="#493c33" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M34 133C34 82 63 43 111 43S185 81 185 125Q185 154 207 173L234 198Q238 203 232 204L195 209Q157 214 119 214C68 214 34 186 34 133Z" fill="#fffdf6"/>
+    <path d="M207 173L234 198Q238 203 232 204L195 209Q192 198 203 194Q197 184 207 173Z" fill="#eeb271"/>
+    <path d="M221 187Q227 198 216 206L233 204Q237 202 234 198Z" fill="#493c33" stroke="none"/>
+    <path d="M76 110v2M141 110v2" stroke-width="10"/>
+    <path d="M102 119Q109 124 116 119" stroke-width="4.3" fill="none"/>
+    <path d="M35 147Q49 152 55 141M184 144Q171 151 163 141" stroke-width="4.5" fill="none"/>
+  </g>
+</svg>

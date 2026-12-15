@@ -13,7 +13,7 @@ const SYNC_POLL_MS = 15_000;
 const SYNC_ROOM_ID_PATTERN = /^[a-f0-9]{64}$/;
 
 const defaultFamily = ["自分"];
-const APP_VERSION = "20261214-easier-dinner";
+const APP_VERSION = "20261215-yohaku-today";
 const emptyDraft = { sourceServings: null, servingsManual: false, catalog: null, title: "", videoUrl: "", source: "", author: "", mealType: "dinner", caption: "", note: "", stepTimes: [], stepTimesFrom: undefined };
 const defaultRepeatCycle = "weekly";
 const repeatOptions = [
@@ -791,6 +791,7 @@ function saveState({ scheduleSync = true } = {}) {
   } else if (!recoverySaved) showToast("保存できませんでした。書き出して整理してください。");
   requestPersistentStorage();
   if (typeof queueUsage === "function") queueUsage();
+  return recoverySaved;
 }
 
 // お問い合わせ用の動作の状態（名前・メモ・写真・材料は入れない）。版・同期・これからの献立の作り方の状態だけ。
