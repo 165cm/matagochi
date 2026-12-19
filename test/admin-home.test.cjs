@@ -97,3 +97,17 @@ test("weekly review compares rates, handles missing weeks and avoids recommendat
   assert.equal(run({active:20, decided:12, cooked:7}).target, "adopt");
   assert.equal(review({...prior, rated:0}, {...prior, rated:4}, {rated:"評価"}).target,"objections");
 });
+
+test("recipe navigation follows the sorted rows and returns to the inspected recipe", () => {
+  const src = html.slice(html.indexOf("function recipeTable("),html.indexOf("const RL_FILTER"));
+  assert.match(src, /navList: dataRows\(t\)\.map/);
+  assert.match(src, /tr.dataset.video = r.videoId/);
+  assert.match(html, /row\?\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(html, /request !== recipeRequest \|\| !dlg.open/);
+});
+
+test("admin search is session-only and the saved query is removed at logout", () => {
+  assert.match(html, /sessionStorage.setItem\("ripigochi-recipe-view"/);
+  assert.match(html, /sessionStorage.removeItem\("ripigochi-recipe-view"\)/);
+  assert.doesNotMatch(html, /localStorage.setItem\("ripigochi-recipe-view"/);
+});

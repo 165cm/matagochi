@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>品ぞろえ｜リピごち 管理</title>
+<title>リピごち運営｜管理画面</title>
 <link rel="icon" href="../icons/favicon-32.png">
 <style>
   /* 運営だけが使う品ぞろえのダッシュボード（APP_MAP §45・§46）。管理用の合言葉がないと、何も読めない・動かせない。
@@ -12,7 +12,7 @@
      集めるの中：操作と上限 → いまの段階（数字・候補のゆくえ）→ どこから増えたか・段階の比較 → 細かい記録（畳む）。
      一度読めばよい説明は ⓘ に畳み、ラベルは棒の上に重ねて、折り返しを出さない。 */
   :root {
-    --bg: #fff8ee; --surface: #fffdf8; --ink: #2a2420; --muted: #7a6e64; --line: #efe4d6; --tomato: #ee6a4c; --ok: #2f7d4f;
+    --bg:#f6f5f0; --surface:#fffefa; --line:#e4e2d9; --muted:#67665e; --ink:#233c34; --tomato:#b6482d; --ok:#216747;
     /* グラフの色（分類の順は固定。dataviz の既定の並びで、明るい面で検証ずみ。数字はいつも文字でも出す） */
     --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --track: #f1e8dc;
     /* AI の前に外した（0円）は、色の分類ではなく1つの色相の濃さで（中立の茶系）。 */
@@ -255,12 +255,74 @@
   .steps > li.needs-timecode-review { border: 2px solid #c63820; border-radius: 12px; background: #fff6f2; padding: 10px; }
   .timecode-evidence { margin: 6px 0; overflow-wrap: anywhere; }
   .timecode-evidence summary { cursor: pointer; }
+  /* 運営画面の共通ナビゲーションと一覧 */
+  html { scroll-padding-top: 16px; }
+  main { max-width:1340px; gap:18px; padding:20px 28px 64px; grid-template-columns:192px minmax(0,1fr); }
+  main > * { grid-column:1 / -1; }
+  main > [role=tabpanel] { grid-column:2; min-width:0; gap:16px!important; }
+  main > [role=tabpanel]:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; }
+  main > .head { align-items:center; padding-bottom:14px; border-bottom:1px solid var(--line); }
+  h1 { display:flex; align-items:center; gap:10px; font-size:21px; letter-spacing:.03em; }
+  h1 svg { width:38px; height:38px; }
+  h2 { font-size:17px; }
+  section { padding:18px 20px; border-radius:16px; }
+  button:focus-visible, summary:focus-visible, tr:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid #267363; outline-offset:2px; }
+  .tabs { grid-column:1; position:sticky; top:16px; align-self:start; flex-direction:column; flex-wrap:nowrap; max-height:calc(100dvh - 32px); overflow:auto; gap:4px; padding:4px; z-index:5; }
+  .tabs button { text-align:left; white-space:nowrap; border:0; border-radius:11px; min-height:46px; background:transparent; color:#505d55; font-size:14px; }
+  .tabs button:hover:not([aria-selected=true]), button.quiet:hover { background:#e8eee6; }
+  .tabs button[aria-selected=true] { background:#204d40; color:white; }
+  #obj-count:not(:empty) { display:inline-block; margin-left:5px; padding:0 6px; border-radius:10px; background:#ffdfc6; color:#8e381e; font-size:12px; }
+  #pulse .kpis, #weekly .kpis { grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin:12px 0; }
+  :is(#weekly,#pulse) .kpi { padding:12px; background:#f5f5ef; border:none; }
+  :is(#weekly,#pulse) .kpi:first-child { background:#204d40; color:#fff; }
+  :is(#weekly,#pulse) .kpi:first-child :is(small,em) { color:#e1f1e7; }
+  :is(#weekly,#pulse) .kpi b { font-size:clamp(20px,2vw,27px); }
+  .kpi small,.kpi em { font-size:12px; white-space:normal; overflow-wrap:anywhere; }
+  #todo > .empty { color:var(--ok); background:#edf5eb; padding:10px 12px; border-radius:10px; }
+  #panel-home > details { background:var(--surface); border-radius:14px; padding:14px 18px; }
+  #panel-home > details[open] > summary { margin-bottom:12px; }
+  #review-dishes button { margin:4px 6px 4px 0; text-align:left; padding:8px 12px; max-width:100%; overflow-wrap:anywhere; }
+  #gates { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px 12px; }
+  #gates .meta { grid-column:1 / -1; }
+  #gates p:not(.meta) { margin:10px 0 0; }
+  #gates strong { margin-top:10px; }
+  #gates div.meta { padding-bottom:8px; border-bottom:1px solid var(--line); }
+  #panel-objections .obj-card { overflow-wrap:anywhere; }
+  #panel-objections .obj-card button { max-width:100%; overflow-wrap:anywhere; }
+  #rl-list tr[data-video]:focus, #rl-list tr[data-video]:focus td { background:#e5f2e8; }
+  #rl-list tr[data-video] td, #items tr[data-ri] td { padding-block:10px; }
+  #rl-list tr[data-video] td:first-child, #items tr[data-ri] td:first-child { position:sticky; left:0; background:var(--surface); box-shadow:2px 0 var(--line); max-width:24em; }
+  @media(max-width:1150px) {
+    #pulse .kpis, #weekly .kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  }
+  @media(max-width:900px) {
+    html { scroll-padding-top:72px; }
+    main { display:grid; grid-template-columns:minmax(0,1fr); padding:12px 12px 54px; gap:10px; }
+    main > [role=tabpanel] { grid-column:1; gap:12px!important; }
+    .tabs { top:0; flex-direction:row; margin:0 -12px; padding:7px 12px; background:var(--bg); border-bottom:1px solid var(--line); }
+    .tabs button { flex:none; padding:0 12px; min-height:42px; }
+    section { padding:14px; }
+    button.small:not(.link) { min-height:40px; }
+    #rl-list tr[data-video] td:first-child, #items tr[data-ri] td:first-child { min-width:9em; max-width:37vw; }
+    .head .row { row-gap:4px; }
+    main > .head .link { display:inline-flex; align-items:center; min-height:38px; padding:0 4px; font-size:13px; }
+  }
+  @media(max-width:600px) {
+    #pulse .kpis, #weekly .kpis, #goal .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #gates { grid-template-columns:1fr; }
+    #gates strong { margin-top:0; }
+    #rl-src { width:100%; }
+    main > .head { padding-bottom:6px; }
+    #status { order:3; width:100%; }
+    .kpi small { white-space:normal; }
+    #panel-home > details { padding:12px; }
+  }
 </style>
 </head>
 <body>
 <main>
   <div class="head">
-    <h1>リピごち運営</h1>
+    <h1><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="13" fill="#204d40"/><path d="M7 20h26a13 13 0 0 1-26 0" fill="#fff4da"/><path d="M15 16c-4-4 4-5 0-9m9 9c-4-4 4-5 0-9" stroke="#ffb48c" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>リピごち運営</h1>
     <div class="row">
       <a class="link small" href="help.html">❓ ヘルプ</a>
       <p id="status" class="meta" role="status" aria-live="polite"></p>
@@ -271,7 +333,7 @@
   <p id="demo-banner" class="demo-banner" hidden>🧪 デモ：<b>サンプルの数字</b>です（本物のデータではありません・サーバーには何も送りません）。見られるのは「📈 採用率」と「🤝 投稿者」のタブだけです。<a href="catalog.html">デモを終わる</a></p>
   <section aria-label="合言葉" id="login-box">
     <form id="login" class="row">
-      <input id="token" type="password" autocomplete="off" required placeholder="管理用の合言葉（RECIPE_ADMIN_TOKEN）" aria-label="管理用の合言葉" style="flex:1 1 260px">
+      <input id="token" type="password" autocomplete="off" required placeholder="管理用の合言葉" aria-label="管理用の合言葉" style="flex:1 1 260px">
       <button type="submit">読み込む</button>
       <details class="info"><summary>ⓘ 合言葉とは</summary><div>サーバー（Cloud Run の matagochi-api）に設定してある管理用のパスワードです。入れた合言葉は保存せず、このタブを閉じると消えます（次に開いた時はまた入れます）。</div></details>
     </form>
@@ -379,6 +441,7 @@
       <div class="head"><h2>レシピと親の料理名</h2><span class="meta" id="rl-count"></span></div>
       <div class="row" style="margin-top:8px">
         <input id="rl-q" type="search" placeholder="料理名・親・投稿者で探す" aria-label="レシピを探す" style="flex:1 1 200px">
+        <button type="button" class="quiet small" id="rl-reset" hidden>条件を解除</button>
         <select id="rl-src" aria-label="しぼりこみ"><option value="all">すべて</option><option value="ideal">⭐ 理想の12品</option><option value="short">子が足りない親</option><option value="tcnone">⏱ 手順の時刻なし（新着）</option><option value="tccompleted">⏱ 補完・未確認</option><option value="tcreviewed">⏱ 確認済み</option><option value="tcchanged">⏱ 再確認が必要</option><option value="tcpart">⏱ 時刻が一部だけ（新着）</option><option value="trend">新着（28日以内）</option><option value="expiring">7日以内に新着から外れる</option><option value="nominutes">調理時間が不明（新着）</option><option value="noparent">親なし</option><option value="kept">みんなの定番（残した）</option><option value="planned">献立に入った</option></select>
         <label class="chk"><input type="checkbox" id="rl-group" checked> 親ごとにまとめる</label>
         <details class="info"><summary>ⓘ 見方</summary><div>
@@ -404,10 +467,10 @@
   </div>
 
   <div id="panel-objections" role="tabpanel" aria-labelledby="tab-objections" hidden>
-    <section style="overflow-wrap:anywhere"><h2>ご意見・お問い合わせ（新着14日分）</h2><div id="feedback-list"></div></section>
-    <section><div class="head"><h2>⚡️ 異議あり（使う人からの間違いの知らせ）</h2><div class="row"><label class="chk"><input type="checkbox" id="obj-open-only" checked> まだの分だけ</label><button type="button" class="quiet small" id="obj-reload">読み直す</button><details class="info"><summary>ⓘ</summary><div>アプリの「⚡️ 異議あり」から届いた、人数・材料・手順・時刻の間違いの知らせです（新しい14日分）。料理名を押すとレシピを開きます。直したら（または直さないと決めたら）「✓ 対応した」。人数の「正しくは」は、送った家庭のレシピにはもう入っています。</div></details></div></div>
+    <section><div class="head"><h2>レシピの間違い報告</h2><div class="row"><label class="chk"><input type="checkbox" id="obj-open-only" checked> 未対応のみ</label><button type="button" class="quiet small" id="obj-reload">読み直す</button><details class="info"><summary>ⓘ</summary><div>アプリの「⚡️ 異議あり」から届いた、人数・材料・手順・時刻の間違いの知らせです（新しい14日分）。料理名を押すとレシピを開きます。直したら（または直さないと決めたら）「✓ 対応した」。人数の「正しくは」は、送った家庭のレシピにはもう入っています。</div></details></div></div>
       <p class="meta" id="obj-devices" style="margin-top:6px"></p>
       <div id="obj-list" style="margin-top:8px"><p class="empty">合言葉を入れると表示します。</p></div></section>
+    <section style="overflow-wrap:anywhere"><h2>ご意見・お問い合わせ（新着14日分）</h2><div id="feedback-list"></div></section>
   </div>
 
   <div id="panel-creators" role="tabpanel" aria-labelledby="tab-creators" hidden>
@@ -753,8 +816,8 @@
     const tile = (label, value, note, good) => kpiTile(label, value, note, { good });
     const m = last.catalog?.cost?.find(x => x.month === japanDay(0).slice(0, 7));
     k.append(
-      tile("⭐ 理想の12品そろった", `${idealDone} / ${idealAll}`, missing.length ? `辞書から外れている ${missing.length}品` : idealDone === idealAll ? "そろいました" : `あと ${ideal.reduce((a, p) => a + lackOf(p, ps), 0)}品`, !missing.length && idealDone === idealAll),
-      tile("子のそろった親料理", `${ps.filled} / ${ps.parents.length}`, `${Math.round((ps.filled / Math.max(1, ps.parents.length)) * 100)}%`, ps.filled >= ps.parents.length),
+      tile("⭐ 理想の12品そろった", `${idealDone} / ${idealAll}`, !idealAll ? "対象なし" : missing.length ? `辞書から外れている ${missing.length}品` : idealDone === idealAll ? "そろいました" : `あと ${ideal.reduce((a, p) => a + lackOf(p, ps), 0)}品`, idealAll > 0 && !missing.length && idealDone === idealAll),
+      tile("子のそろった親料理", `${ps.filled} / ${ps.parents.length}`, `${Math.round((ps.filled / Math.max(1, ps.parents.length)) * 100)}%`, ps.parents.length > 0 && ps.filled >= ps.parents.length),
       tile("見えている新着", `${ps.visible}品`, `目標 ${ps.target}品`, ps.visible >= ps.target),
       tile("今日の自動補充（品）", `${ps.today.added} / ${ps.perDay.added}`, `AI ${ps.today.ai} / ${ps.perDay.ai}回`),
       ...(m ? [tile("今月の費用", yen(m.yen), `上限 ${yen(m.cap)}`)] : []));
@@ -911,7 +974,7 @@
     const items = [];
     const add = (level, text, action, go) => items.push({ level, text, action, go });
     const objOpen = (last.objections || []).filter((x) => x.status !== "done");
-    if (objOpen.length) add("warn", `⚡️ 使う人からの間違いの知らせが ${objOpen.length}件 まだです（献立に出ているレシピの間違い）。`, "異議を見る", () => showTab("objections"));
+    if (objOpen.length) add("warn", `未対応のレシピ報告が${objOpen.length}件あります。`, "報告を確認", () => { byId("obj-open-only").checked = true; renderObjections(); showTab("objections"); });
     if ((ps?.idealMissing || []).length) add("warn", `⭐ 理想の12品のうち、親の料理名の辞書から外れている料理：${ps.idealMissing.join("・")}。外れている間は補充されません（📚 レシピ・親の「外した料理名」で戻せます）。`, "外した料理名を見る", () => { showTab("recipes"); document.getElementById("dish-tools").scrollIntoView({ block: "start" }); });
     const urgent = items.splice(0);
     if (!last.objections) urgent.push({ level: "info", text: last.objError ? "間違いの報告を取得できません。再読み込みしてください。" : "間違いの報告を確認中…" });
@@ -1149,9 +1212,10 @@
   function recipeTable(list, { parent = true } = {}) {
     const head = ["料理", ...(parent ? ["親"] : []), "時間", "⏱ 時刻", "残り", "献立に入った", "採用率", "候補に出た", "出どころ", "投稿者"];
     const o = parent ? 1 : 0;
-    const t = table(head, list.map((r) => [r.title || "（題名なし）", ...(parent ? [r.dish ? `${parentsByKey().get(r.dish.key)?.ideal ? "⭐ " : ""}${r.dish.name}` : "—"] : []), timeCell(r), tcCell(r), leftCell(r), r.planned ?? 0, r.rate == null ? "—" : `${r.rate}%`, r.shown ?? 0, SRC(r), r.channelTitle || ""]), [1 + o, 2 + o, 3 + o, 4 + o, 5 + o, 6 + o], (i) => openRecipe(list[i].videoId, { navList: list.map((x) => x.videoId) }), { wide: true, wrap: [0], ...(parent ? { id: "rl-flat2", sort: [5, "desc"] } : { id: "rl-group2" }) });
+    const t = table(head, list.map((r) => [r.title || "（題名なし）", ...(parent ? [r.dish ? `${parentsByKey().get(r.dish.key)?.ideal ? "⭐ " : ""}${r.dish.name}` : "—"] : []), timeCell(r), tcCell(r), leftCell(r), r.planned ?? 0, r.rate == null ? "—" : `${r.rate}%`, r.shown ?? 0, SRC(r), r.channelTitle || ""]), [1 + o, 2 + o, 3 + o, 4 + o, 5 + o, 6 + o], (i) => openRecipe(list[i].videoId, { navList: dataRows(t).map(([, index]) => list[index].videoId) }), { wide: true, wrap: [0], ...(parent ? { id: "rl-flat2", sort: [5, "desc"] } : { id: "rl-group2" }) });
     dataRows(t).forEach(([tr, i]) => {
       const r = list[i];
+      tr.dataset.video = r.videoId;
       if (!r.minutes) tr.children[1 + o].classList.add("soon");
       const l = tcLevel(r); if (l) tr.children[2 + o].classList.add(`tc-${l}`);
       if (expiringSoon(r)) tr.children[3 + o].classList.add("soon");
@@ -1205,6 +1269,11 @@
   let rlQueued = false;
   function queueRecipeList() { if (rlQueued) return; rlQueued = true; setTimeout(() => { rlQueued = false; renderRecipeList(); }, 0); }
   function renderRecipeList() {
+    byId("rl-reset").hidden = !rlState.q && rlState.src === "all";
+    if (token) try {
+      const { q, src, group } = rlState;
+      sessionStorage.setItem("ripigochi-recipe-view", JSON.stringify({ q, src, group }));
+    } catch {}
     const box = document.getElementById("rl-list"); if (!last.recipes) return;
     box.textContent = "";
     const q = rlState.q.trim().toLowerCase(), by = parentsByKey(), ps = last.seed?.parentStock;
@@ -1369,6 +1438,20 @@
     if (t) { t.scrollIntoView({ block: "start" }); return; }
     // まだ子が1品もない親（いちばん急ぐ親）は、一覧の上にその旨を出す（押しても何も起きないように見えないように）。
     if (last.recipes) { const note = el("p", `「${name}」のレシピは、まだ1品もありません。毎日の自動補充が、足りない親から探して足します。`, "empty"); note.className = "warnbox"; document.getElementById("rl-list").prepend(note); note.scrollIntoView({ block: "nearest" }); } }
+  function resetRecipeView() {
+    rlState.openKeys.clear();
+    rlState.closedKeys.clear();
+    setRecipeFilter("all");
+  }
+  byId("rl-reset").onclick = () => { resetRecipeView(); byId("rl-q").focus(); };
+  if (token) try {
+    const view = JSON.parse(sessionStorage.getItem("ripigochi-recipe-view"));
+    if (view && typeof view.q === "string" && Object.hasOwn(RL_FILTER, view.src) && typeof view.group === "boolean") {
+      byId("rl-q").value = rlState.q = view.q;
+      byId("rl-src").value = rlState.src = view.src;
+      byId("rl-group").checked = rlState.group = view.group;
+    }
+  } catch {}
   document.getElementById("rl-q").addEventListener("input", (e) => { rlState.q = e.target.value; rlState.closedKeys.clear(); renderRecipeList(); });
   document.getElementById("rl-src").addEventListener("change", (e) => { rlState.src = e.target.value; renderRecipeList(); });
   document.getElementById("rl-group").addEventListener("change", (e) => { rlState.group = e.target.checked; renderRecipeList(); });
@@ -1520,15 +1603,43 @@
   document.getElementById("obj-reload").addEventListener("click", () => loadObjections().catch((error) => { status.textContent = error.message; }));
   // ── タブ ──
   const TABS = ["home", "growth", "objections", "recipes", "seed", "adopt", "creators"];
-  // 覚える名前を変えて、並べ替えた後の最初は「🎯 進み具合」から開く（2026-11-03）。
+  // 選択中のタブは次回も開く。検索条件は同じタブの中だけで復元。
   const TAB_KEY = "ripigochi-admin-tab-v3";
   function showTab(name, { save = true } = {}) {
     for (const t of TABS) { document.getElementById(`tab-${t}`).setAttribute("aria-selected", String(t === name)); document.getElementById(`panel-${t}`).hidden = t !== name; }
+    const selected = byId("tab-" + name);
+    for (const t of TABS) byId("tab-" + t).tabIndex = t === name ? 0 : -1;
+    const nav = selected.parentElement;
+    if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = selected.offsetLeft - (nav.clientWidth - selected.offsetWidth) / 2;
+    if (save) window.scrollTo(0, 0);
     if (name === "objections" && token && !DEMO) loadFeedback();
     if (save) try { localStorage.setItem(TAB_KEY, name); } catch {}
   }
   TABS.forEach((t) => document.getElementById(`tab-${t}`).addEventListener("click", () => showTab(t)));
-  try { const saved = localStorage.getItem(TAB_KEY); if (TABS.includes(saved)) showTab(saved); } catch {}
+  const tabBar = document.querySelector(".tabs");
+  const narrow = matchMedia("(max-width: 900px)");
+  const orientTabs = () => {
+    tabBar.setAttribute("aria-orientation", narrow.matches ? "horizontal" : "vertical");
+    const selected = tabBar.querySelector('[aria-selected="true"]');
+    if (selected && narrow.matches) tabBar.scrollLeft = selected.offsetLeft - (tabBar.clientWidth - selected.offsetWidth) / 2;
+  };
+  orientTabs();
+  narrow.addEventListener("change", orientTabs);
+  tabBar.addEventListener("keydown", e => {
+    const tabs = [...tabBar.querySelectorAll("button:not(:disabled)")];
+    const index = tabs.indexOf(e.target);
+    if (index < 0) return;
+    const next = narrow.matches ? "ArrowRight" : "ArrowDown";
+    const prev = narrow.matches ? "ArrowLeft" : "ArrowUp";
+    const target = { [next]: (index + 1) % tabs.length, [prev]: (index + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+    if (!Number.isInteger(target)) return;
+    e.preventDefault();
+    tabs[target].click();
+    tabs[target].focus({ preventScroll: true });
+  });
+  let initialTab = "home";
+  try { const saved = localStorage.getItem(TAB_KEY); if (TABS.includes(saved)) initialTab = saved; } catch {}
+  showTab(initialTab, { save: false });
   // 通知（「⚡️ 異議あり」）から開いた時は、そのタブを開く（APP_MAP §52-12）。
   if (location.hash === "#objections") showTab("objections");
   // ── レシピ（材料・手順・手順の時刻を見て直す） ──
@@ -1540,15 +1651,10 @@
     return ytReady;
   }
 
-  // テーブルクリック時にナビゲーション用の videoId リストを記録
-  function setNavContext(list, videoId) {
-    if (Array.isArray(list) && list.length) {
-      currentNavList = list.map((x) => (typeof x === "string" ? x : x?.videoId)).filter(Boolean);
-    }
-  }
-
+  let recipeRequest = 0;
   async function openRecipe(videoId, { ingredients: openIngredients = false, navList = null, keepPlayer = false, carry = null } = {}) {
     if (DEMO) { status.textContent = "🧪 デモ：サンプルの行なので、レシピは開けません（本番では材料・手順・動画が開きます）。"; return; }
+    if (!byId("recipe").open) currentNavList = [];
     if (Array.isArray(navList) && navList.length) currentNavList = navList;
 
     const dlg = document.getElementById("recipe"), body = document.getElementById("recipe-body");
@@ -1558,9 +1664,15 @@
       body.append(el("p", "読み込んでいます…", "meta"));
     }
 
+    const request = ++recipeRequest;
     let r;
     try { r = await api(`/api/admin/recipes/${encodeURIComponent(videoId)}`); }
-    catch (error) { body.textContent = ""; body.append(el("p", error.message), closeBtn()); return; }
+    catch (error) {
+      if (request !== recipeRequest || !dlg.open) return;
+      body.replaceChildren(el("p", error.message), closeBtn());
+      return;
+    }
+    if (request !== recipeRequest || !dlg.open) return;
 
     const isSameVideo = keepPlayer && activeRecipeVideoId === videoId && player?.seekTo;
     activeRecipeVideoId = videoId;
@@ -2420,9 +2532,16 @@
   }
 
   document.getElementById("recipe").addEventListener("close", () => {
+    if (byId("recipe").open) return;
+    recipeRequest++;
     clearInterval(playerTimer);
     try { player?.destroy?.(); } catch {}
     player = null;
+    if (token && activeRecipeVideoId && !byId("panel-recipes").hidden) {
+      const row = byId("rl-list").querySelector(`tr[data-video="${CSS.escape(activeRecipeVideoId)}"]`);
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     activeRecipeVideoId = null;
     hasUnsavedChanges = false;
   });
@@ -2468,6 +2587,12 @@
     token = ""; try { sessionStorage.removeItem("ripigochi-admin"); } catch {}
     session += 1; stopAuto = true;
     last = { seed: null, catalog: null }; rlState.withStock = false;
+    try { sessionStorage.removeItem("ripigochi-recipe-view"); } catch {}
+    recipeRequest++;
+    byId("recipe-body").replaceChildren();
+    currentNavList = [];
+    byId("rl-group").checked = rlState.group = true;
+    resetRecipeView();
     runStatus.textContent = ""; progress(false);
     document.querySelector("#added-box > summary").textContent = "増えた料理";
     const dlg = document.getElementById("recipe"); if (dlg.open) dlg.close();
