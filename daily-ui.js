@@ -3612,6 +3612,7 @@ function handleDailyAction(action, data) {
     if (e && CYCLE_CHOICES.some(r=>r.cycle===data.cycle) && raterNames().includes(data.member)) {
       const wasStaple = cookHistory(e.recipeId).length >= 2 && Object.values(recipeRatings({ id: e.recipeId })).some((c) => c === "weekly" || c === "tomorrow");
       if (!state.family.includes(data.member)) state.family.push(data.member);
+      if (!Object.keys(e.familyRepeatCycles || {}).length) shareRepeat(recordRecipe(e), data.cycle);
       e.familyRepeatCycles = {...e.familyRepeatCycles, [data.member]:data.cycle};
       e.updatedAt = nowIso();
       clearCardTrayCaches();
@@ -3886,6 +3887,9 @@ function handleDailyAction(action, data) {
   if (action === "life-starters" && !isViewer()) {
     state.starterPref = { show: data.show === "true", asked: true, updatedAt: nowIso() };
     showToast(data.show === "true" ? "おすすめレシピを表示します。" : "おすすめを隠しました。自分のレシピだけで献立を作ります。");
+  }
+  if (action === "life-share-repeat") {
+    try { localStorage.setItem("ripigochi-share-repeat", shareRepeatOn() ? "off" : "on"); } catch { showToast("設定を保存できませんでした"); }
   }
   if (action === "life-share-stats") { try { localStorage.setItem("ripigochi-share-stats", shareStatsOn() ? "off" : "on"); } catch {} }
   if (action === "life-starters-unhide" && !isViewer()) { state.starterPref = { ...normalizeStarterPref(state.starterPref), hidden: [], hiddenDishes: [], updatedAt: nowIso() }; showToast("非表示にしたおすすめを戻しました。"); }
@@ -5119,6 +5123,7 @@ function renderStarterSettings() {
   return `<section class="panel starter-settings"><h3>🍳 おすすめレシピ</h3>
     <button type="button" class="role-toggle" data-action="life-starters" data-show="${!showStarters()}" aria-pressed="${showStarters()}"><span>最初から入っている料理を使う<small>${showStarters() ? "レシピ一覧と献立に、おすすめも出します" : "自分のレシピだけで献立を作ります"}</small></span><i aria-hidden="true"></i></button>
     <button type="button" class="role-toggle" data-action="life-share-stats" aria-pressed="${shareStatsOn()}"><span>みんなの定番づくりに協力する<small>献立に入れた・作ったYouTubeレシピを、名前を伏せて数えます。写真・メモ・手入力のレシピは送りません。</small></span><i aria-hidden="true"></i></button>
+    ${!isViewer() ? `<button type="button" class="role-toggle" data-action="life-share-repeat" aria-pressed="${shareRepeatOn()}"><span>「また食べたい」の集計に協力する<small>初回の評価時にYouTubeの動画IDと、月1回以上また食べたいかだけを送ります。名前やメモは送りません。${!shareStatsOn() || !usageOn() ? "ほかの集計設定がオフのため送信は停止中です。" : ""}</small></span><i aria-hidden="true"></i></button>` : ""}
     ${state.starterPref?.hidden?.length || state.starterPref?.hiddenDishes?.length ? `<p class="small starter-hidden">非表示にしたおすすめ <b>${state.starterPref.hidden?.length || 0}品</b>${state.starterPref.hiddenDishes?.length ? `・出さない料理名 <b>${state.starterPref.hiddenDishes.length}</b>` : ""} <button type="button" class="text-button" data-action="life-starters-unhide">すべて戻す</button></p>` : ""}
     ${(() => { const less = Object.entries(state.passMemo?.asked || {}).filter(([, a]) => a.answer === "less").map(([k]) => SWAP_FEATURE_LABEL[k]).filter(Boolean); return less.length ? `<p class="small starter-hidden">🙅 少なめにしている：<b>${escapeHtml(less.join("・"))}</b> <button type="button" class="text-button" data-action="life-pass-unless">元に戻す</button></p>` : ""; })()}
     ${!showStarters() && n < 6 ? `<p class="notice">自分の夜ごはんのレシピが${n}品です。少ないと、献立が組めない日があります。</p>` : ""}</section>`;

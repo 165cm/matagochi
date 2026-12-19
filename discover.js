@@ -123,6 +123,17 @@ function discoverLabel(recipe) {
 }
 // みんなの定番づくり：献立に入れた・作ったYouTubeレシピを、名前を伏せて送る（設定で止められる）。
 const shareStatsOn = () => { try { return localStorage.getItem("ripigochi-share-stats") !== "off"; } catch { return true; } };
+// 任意参加。好みのタイプ・端末番号・名前は送らない。
+function shareRepeatOn() {
+  try { return localStorage.getItem("ripigochi-share-repeat") === "on"; } catch { return false; }
+}
+function shareRepeat(recipe, cycle) {
+  if (!API_BASE_URL || !shareRepeatOn() || !shareStatsOn() || !usageOn() || isViewer()) return;
+  const videoId = youtubeVideoId(recipe?.videoUrl);
+  if (!videoId) return;
+  const kind = ["tomorrow", "weekly", "twice_month", "monthly"].includes(cycle) ? "repeatSoon" : "repeatLater";
+  globalThis.fetch?.(`${API_BASE_URL}/api/popular/event`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ videoId, kind }) })?.catch(() => {});
+}
 function sharePopular(recipe, kind) {
   const videoId = youtubeVideoId(recipe?.videoUrl);
   if (!API_BASE_URL || !videoId || !shareStatsOn() || isViewer()) return;

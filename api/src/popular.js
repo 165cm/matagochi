@@ -14,7 +14,8 @@ export const POPULAR_MIN = 3;
 const monthOf = (ms) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 7);
 // 日本時間の暦で、この月と前の月（「31日前」だと、10月1日に8月を選んでしまう）。
 const thisAndLastMonth = (ms) => { const m = monthOf(ms); const [y, mo] = m.split("-").map(Number); return [m, mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`]; };
-const KINDS = ["planned", "cooked", "shown"];
+const RATINGS = ["repeatSoon", "repeatLater"];
+const KINDS = ["planned", "cooked", "shown", ...RATINGS];
 const KEPT = "popular/kept";
 const KEPT_MAX = 2000;
 
@@ -37,9 +38,10 @@ export function createPopularBook(store, { catalog, now = Date.now, optedOut = a
   return {
     async record({ videoId, segment, kind }, who = "") {
       required();
-      if (!VIDEO.test(String(videoId || "")) || !SEGMENT.test(String(segment || "")) || !KINDS.includes(kind)) throw new ApiError(400, "invalid_event", "送信内容が正しくありません。");
+      const rating = RATINGS.includes(kind);
+      if (!VIDEO.test(String(videoId || "")) || (!rating && !SEGMENT.test(String(segment || ""))) || !KINDS.includes(kind)) throw new ApiError(400, "invalid_event", "送信内容が正しくありません。");
       const day = new Date(now()).toISOString().slice(0, 10);
-      const seenKey = `${day}|${who}|${videoId}|${kind}`;
+      const seenKey = `${day}|${who}|${videoId}|${rating ? "rating" : kind}`;
       if (recent.has(seenKey)) return { counted: false };
       if (recent.size > 50_000) recent.clear();
       recent.set(seenKey, true);
@@ -70,12 +72,16 @@ export function createPopularBook(store, { catalog, now = Date.now, optedOut = a
       for (const m of months) {
         for (const [id, r] of Object.entries((await store.get(`popular/${m}`))?.envelope.recipes || {})) {
           const t = (totals[id] ||= { shown: 0, planned: 0, cooked: 0 });
-          for (const k of KINDS) t[k] += r[k] || 0;
+          for (const k of KINDS) t[k] = (t[k] || 0) + (r[k] || 0);
         }
       }
       const kept = (await store.get(KEPT))?.envelope.videos || {};
       for (const id of Object.keys(kept)) totals[id] ||= { shown: 0, planned: 0, cooked: 0 };
-      return Object.entries(totals).map(([videoId, t]) => ({ videoId, ...t, rate: t.shown ? Math.round((t.planned / t.shown) * 100) : null, kept: !!kept[videoId], keptAt: kept[videoId]?.at || "" }))
+      return Object.entries(totals).map(([videoId, counts]) => {
+        const { repeatSoon = 0, repeatLater = 0, ...t } = counts;
+        const ratings = repeatSoon + repeatLater;
+        return { videoId, ...t, ratings, repeatRate: ratings >= 5 ? Math.round(100 * repeatSoon / ratings) : null, rate: t.shown ? Math.round((t.planned / t.shown) * 100) : null, kept: !!kept[videoId], keptAt: kept[videoId]?.at || "" };
+      })
         .sort((a, b) => b.planned - a.planned || b.shown - a.shown);
     },
     // 似た好みの人（同じタイプ）の数を重く、全体の数を軽く。数が少ない料理は出さない。

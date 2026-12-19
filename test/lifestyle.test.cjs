@@ -18,8 +18,10 @@ function fixedDate(iso) {
     static now() { return t; }
   };
 }
-function app({ now } = {}) {
+function app({ now, api = "" } = {}) {
+  const MATAGOCHI_API_BASE_URL = api;
   const ctx = vm.createContext({
+    MATAGOCHI_API_BASE_URL,
     console,
     URL,
     Date: now ? fixedDate(now) : Date,
@@ -1795,4 +1797,24 @@ test("review fix (PR 2a): the result screen states how many dishes were picked, 
   const lines = JSON.parse(run("JSON.stringify(resultLines(state.onboardingDraft))"));
   assert.ok(lines.includes("📌 気になる料理を10品選択済み"), lines.join(" / "));
   assert.ok(!lines.some((l) => /最初の献立に/.test(l)));
+});
+
+test("repeat sharing requires consent, omits names and ignores edits", () => {
+  const run = app({ api: "https://example.invalid" });
+  run(`const prefs = new Map(), sent = [];
+    globalThis.localStorage = {getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)};
+    globalThis.fetch = (url, options) => { if (url.endsWith("/popular/event")) sent.push(JSON.parse(options.body)); };
+    const dish = {id:"dish",title:"料理",videoUrl:"https://www.youtube.com/watch?v=abcdefghijk"};
+    state.recipes=[dish]; state.family=["自分"];
+    state.evaluations=[{id:"meal",recipeId:"dish",familyRepeatCycles:{},cookedAt:today()}];
+    shareRepeat(dish,"weekly");`);
+  assert.equal(run("sent.length"), 0);
+  run(`handleDailyAction("life-share-repeat", {});
+    if (!shareRepeatOn()) throw new Error("consent toggle did not persist");
+    prefs.set("ripigochi-usage","off");shareRepeat(dish,"weekly");prefs.clear();
+    prefs.set("ripigochi-share-repeat","on");prefs.set("ripigochi-share-stats","off");shareRepeat(dish,"weekly");
+    prefs.delete("ripigochi-share-stats");shareRepeat({},"weekly");
+    handleDailyAction("life-rate",{id:"meal",member:"自分",cycle:"monthly"});
+    handleDailyAction("life-rate",{id:"meal",member:"自分",cycle:"never"});`);
+  assert.deepEqual(JSON.parse(run("JSON.stringify(sent)")), [{videoId:"abcdefghijk",kind:"repeatSoon"}]);
 });
