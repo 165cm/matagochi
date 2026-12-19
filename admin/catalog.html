@@ -256,7 +256,7 @@
 <body>
 <main>
   <div class="head">
-    <h1>品ぞろえ（管理）</h1>
+    <h1>リピごち運営</h1>
     <div class="row">
       <a class="link small" href="help.html">❓ ヘルプ</a>
       <p id="status" class="meta" role="status" aria-live="polite"></p>
@@ -274,21 +274,26 @@
   </section>
 
   <div class="tabs" role="tablist" aria-label="画面の切り替え">
-    <!-- 並び（2026-11-03 の整理）：毎日見る順＝進み具合 → 直す（異議あり）→ 中身を見る（レシピ・親の料理名）→ 増やす（集める）→ 利用者がふえてから（採用率・投稿者）。 -->
-    <button type="button" role="tab" id="tab-home" aria-controls="panel-home" aria-selected="true">🎯 進み具合</button>
-    <button type="button" role="tab" id="tab-objections" aria-controls="panel-objections" aria-selected="false">⚡️ 異議あり<span id="obj-count"></span></button>
+    <!-- ホーム・成長・利用者の声を先に。 -->
+    <button type="button" role="tab" id="tab-home" aria-controls="panel-home" aria-selected="true">🏠 ホーム</button>
+    <button type="button" role="tab" id="tab-growth" aria-controls="panel-growth" aria-selected="false">📊 成長・費用</button>
+    <button type="button" role="tab" id="tab-objections" aria-controls="panel-objections" aria-selected="false">💬 利用者の声<span id="obj-count"></span></button>
     <button type="button" role="tab" id="tab-recipes" aria-controls="panel-recipes" aria-selected="false">📚 レシピ・親</button>
     <button type="button" role="tab" id="tab-seed" aria-controls="panel-seed" aria-selected="false">📥 集める</button>
     <button type="button" role="tab" id="tab-adopt" aria-controls="panel-adopt" aria-selected="false">📈 採用率</button>
     <button type="button" role="tab" id="tab-creators" aria-controls="panel-creators" aria-selected="false">🤝 投稿者</button>
   </div>
 
-  <!-- 🎯 進み具合：献立に使えるレシピを、優先度の高い順に積み上げられているかを1画面で（2026-11-03）。 -->
+  <!-- 対応が必要なものを先に、品ぞろえの詳細は折りたたむ。 -->
   <div id="panel-home" role="tabpanel" aria-labelledby="tab-home" style="display:grid;gap:10px">
+    <!-- ② いま確認すること（優先度の高い順に自動で並べる） -->
+    <section aria-label="いま確認すること"><div class="head"><h2>いま確認すること</h2><span class="meta">間違いの報告は新着14日分</span></div><div id="todo" style="margin-top:8px"><p class="empty">合言葉を入れると表示します。</p></div></section>
+    <section><div class="head"><h2>直近7日の食卓</h2><button class="quiet small" id="growth-link">成長・費用を見る ›</button></div>
+      <div id="pulse"></div><p class="meta">匿名の端末単位・昨日までの記録</p></section>
     <!-- ① 目標までの数字 -->
     <section id="goal" aria-label="目標までの進み具合" hidden></section>
-    <!-- ② いま確認すること（優先度の高い順に自動で並べる） -->
-    <section aria-label="いま確認すること"><div class="head"><h2>いま確認すること</h2><span class="meta">上から順に</span></div><div id="todo" style="margin-top:8px"><p class="empty">合言葉を入れると表示します。</p></div></section>
+    <details class="fold"><summary>品ぞろえと手順の点検</summary><div style="display:grid;gap:10px">
+    <section id="stock-notes"></section>
     <!-- ③ 手順の時刻（作る画面の「▶ 時刻」）がどれだけ付いているか（2026-11-03） -->
     <section aria-label="手順の時刻"><div class="head"><h2>⏱ 手順の時刻（新着）</h2><details class="info"><summary>ⓘ</summary><div>作る画面で手順ごとに動画の場面へ飛べる「▶ 時刻」が、どれだけのレシピに付いているかです（作る画面と同じ選び方で数えます。0円）。<b>すべて</b>＝全部の手順に時刻／<b>一部</b>＝一部の手順だけ／<b>なし</b>＝1つもない／<b>手順なし</b>＝手順が読めていない。下は時刻の出どころ（運営が直した・字幕・動画・説明欄の章）です。ボタンで、その一覧に移れます。</div></details></div><div id="tc-overview" style="margin-top:8px"><p class="empty">—</p></div></section>
     <div class="grid2">
@@ -299,6 +304,13 @@
     </div>
     <!-- ⑤ 子が足りない親料理（補充の順。上の10品だけ見せて、残りは畳む） -->
     <section aria-label="子が足りない親料理"><div class="head"><h2>⭐ の次に補充される親料理</h2><details class="info"><summary>ⓘ</summary><div>毎日の自動補充（1日に料理24品・AI 40回まで）が、この順に子を足します：⭐ 理想の12品 → 🐟 目安より少ない分野 → ほか。同じ段の中では足りない数の多い順です。目標は親1つにつき20分以内4品・30分以上1品（理想の12品は6品・2品）。料理名を押すと、レシピ一覧でその親を開きます。</div></details></div><div id="parents" style="margin-top:8px"><p class="empty">—</p></div></section>
+    </div></details>
+  </div>
+  <div id="panel-growth" role="tabpanel" aria-labelledby="tab-growth" hidden style="display:grid;gap:10px">
+    <section><h2>週の振り返り</h2><div id="weekly"></div>
+      <p class="meta">集計に参加した端末ごとに、各行動を週1回まで数えます。継続率は前の7日間にも記録があった端末のうち、直近7日にも記録がある割合です。少数のときは変動に注意してください。</p></section>
+    <section><h2>課金の合格ライン</h2><div id="gates"></div></section>
+    <section><h2>月の費用（新着集め）</h2><div id="cost" style="margin-top:8px"><p class="empty">—</p></div></section>
   </div>
 
   <div id="panel-seed" role="tabpanel" aria-labelledby="tab-seed" hidden style="display:grid;gap:10px">
@@ -349,8 +361,8 @@
 
   <div id="panel-adopt" role="tabpanel" aria-labelledby="tab-adopt" hidden style="display:grid;gap:10px">
     <section><div class="head"><h2>料理ごとの採用率（この月と前の月）</h2><span class="meta">行を押すとレシピ</span></div>
-      <details class="info"><summary>ⓘ 見方</summary><div><b>候補に出た</b>＝献立の候補として利用者の画面に出た回数／<b>献立に入った</b>＝その料理が献立に入った回数／<b>作った</b>＝「作った」を押した回数／<b>採用率</b>＝献立に入った ÷ 候補に出た（候補に出たのが少ないうちは「—」）／<b>残す</b>＝新着から献立に入ったので「みんなの定番」に残している／<b>同意</b>＝投稿者が「みんなが見る一覧に載せる」に同意している。どれも匿名の回数だけで、誰が選んだかは分かりません。くわしくは <a href="help.html#adopt">ヘルプ</a>。</div></details><div id="items" class="scroll" style="margin-top:8px"><p class="empty">合言葉を入れると表示します。</p></div></section>
-    <section><h2>月の費用（新着集め）</h2><div id="cost" style="margin-top:8px"><p class="empty">—</p></div></section>
+      <details class="info"><summary>ⓘ 見方</summary><div><b>候補に出た</b>＝献立の候補として利用者の画面に出た回数／<b>献立に入った</b>＝その料理が献立に入った回数／<b>作った</b>＝「作った」を押した回数／<b>採用率</b>＝献立に入った ÷ 候補に出た（候補に出たのが少ないうちは「—」）／<b>残す</b>＝新着から献立に入ったので「みんなの定番」に残している／<b>同意</b>＝投稿者が「みんなが見る一覧に載せる」に同意している。どれも匿名の回数だけで、誰が選んだかは分かりません。くわしくは <a href="help.html#adopt">ヘルプ</a>。</div></details><div id="review-dishes"></div><div id="items" class="scroll" style="margin-top:8px"><p class="empty">合言葉を入れると表示します。</p></div></section>
+
   </div>
 
   <!-- 📚 レシピと親の料理名（2026-11-03：「🍲 親の料理名」のタブをここにまとめた。親を1行ずつの表にして、押すと子のレシピ） -->
@@ -384,6 +396,7 @@
   </div>
 
   <div id="panel-objections" role="tabpanel" aria-labelledby="tab-objections" hidden>
+    <section style="overflow-wrap:anywhere"><h2>ご意見・お問い合わせ（新着14日分）</h2><div id="feedback-list"></div></section>
     <section><div class="head"><h2>⚡️ 異議あり（使う人からの間違いの知らせ）</h2><div class="row"><label class="chk"><input type="checkbox" id="obj-open-only" checked> まだの分だけ</label><button type="button" class="quiet small" id="obj-reload">読み直す</button><details class="info"><summary>ⓘ</summary><div>アプリの「⚡️ 異議あり」から届いた、人数・材料・手順・時刻の間違いの知らせです（新しい14日分）。料理名を押すとレシピを開きます。直したら（または直さないと決めたら）「✓ 対応した」。人数の「正しくは」は、送った家庭のレシピにはもう入っています。</div></details></div></div>
       <p class="meta" id="obj-devices" style="margin-top:6px"></p>
       <div id="obj-list" style="margin-top:8px"><p class="empty">合言葉を入れると表示します。</p></div></section>
@@ -413,6 +426,7 @@
   const status = document.getElementById("status");
   let token = "", last = { seed: null, catalog: null }, busy = false, stopAuto = false;
   // 合言葉を消したら session を進める。それより前に始めた読み込み・収集の答えは、画面に出さない。
+  const DEMO = new URLSearchParams(location.search).has("demo");
   let session = 0;
   try { token = sessionStorage.getItem("ripigochi-admin") || ""; } catch {}
   // 外から来る文字（題名・投稿者名など）は、HTML として入れない（textContent だけで組み立てる）。
@@ -605,7 +619,7 @@
     const w = d.waves;
     if (w) box.append(meter(w.searchedToday || 0, w.searchPerDay || 60, "今日の広げ方の検索", `${w.searchedToday || 0} / ${w.searchPerDay || 60}回`));
     if (yt) box.append(meter(yt.used, yt.perDay, "YouTube の検索（全体・今日）", `${yt.used} / ${yt.perDay}回`));
-    const m = (last.catalog?.cost || [])[0];
+    const m = last.catalog?.cost?.find(x => x.month === japanDay(0).slice(0, 7));
     // 今月の費用は、実測のトークン数から合わせた1回の単価 × 回数（実測が少ない間は目安の単価。2026-10-29）。
     if (m) {
       const unit = Number.isFinite(m.yenPerAi) ? `1回 ${m.yenPerAi}円・${m.calibrated ? "実測から" : "目安"}` : "目安";
@@ -729,7 +743,7 @@
     head.append(el("h2", "目標までの進み具合"), el("span", `約${ps.target}品＝親料理${ps.parents.length}品 × ${ps.children}品（理想の12品は8品ずつ）`, "meta"));
     const k = el("div", undefined, "kpis");
     const tile = (label, value, note, good) => kpiTile(label, value, note, { good });
-    const m = (last.catalog?.cost || [])[0];
+    const m = last.catalog?.cost?.find(x => x.month === japanDay(0).slice(0, 7));
     k.append(
       tile("⭐ 理想の12品そろった", `${idealDone} / ${idealAll}`, missing.length ? `辞書から外れている ${missing.length}品` : idealDone === idealAll ? "そろいました" : `あと ${ideal.reduce((a, p) => a + lackOf(p, ps), 0)}品`, !missing.length && idealDone === idealAll),
       tile("子のそろった親料理", `${ps.filled} / ${ps.parents.length}`, `${Math.round((ps.filled / Math.max(1, ps.parents.length)) * 100)}%`, ps.filled >= ps.parents.length),
@@ -739,28 +753,102 @@
     box.append(head, k);
   }
   // ② いま確認すること：上から優先度の高い順（直すもの → 理想の12品 → 分野 → 消える予定 → 費用）。押すとその画面へ。
+  const byId = id => document.getElementById(id);
+  const japanDay = offset => new Date(Date.now() + (9 + offset * 24) * 3600000).toISOString().slice(0, 10);
+  let reportRequest = 0;
+  async function loadGrowth() {
+    const my = session, request = ++reportRequest;
+    const from = japanDay(-56), to = japanDay(-1);
+    const boxes = ["pulse", "weekly", "gates"].map(byId);
+    boxes.forEach(box => box.textContent = "集計しています…");
+    try {
+      const { weekly, gates } = await api(`/api/admin/usage?from=${from}&to=${to}`);
+      if (my !== session || request !== reportRequest) return;
+      if (!weekly || !gates) throw new Error();
+      const { current, prior, returned, retention } = weekly;
+      const tiles = el("div", null, "kpis");
+      const labels = { regular: "3日以上作った", active: "利用", decided: "献立を決定", shopped: "買い物完了", cooked: "作った", rated: "評価" };
+      for (const [key, label] of Object.entries(labels)) {
+        const diff = current[key] - prior[key];
+        tiles.append(kpiTile(label, current[key] + "台", prior.active ? "前週比 " + (diff > 0 ? "+" : "") + diff + "台" : "前週の記録なし"));
+      }
+      const period = japanDay(-7) + " 〜 " + to;
+      const retentionText = retention == null ? "継続率は前週の記録が必要です" : `前週から継続 ${retention}%（${returned} / ${prior.active}台）`;
+      byId("pulse").replaceChildren(el("p", period, "meta"), tiles, el("p", retentionText));
+      const summary = byId("weekly");
+      summary.replaceChildren(el("p", period, "meta"), tiles.cloneNode(true), el("p", retentionText));
+      if (current.active && prior.active) {
+        const drops = Object.keys(labels).filter(k => k !== "active").map(k => [labels[k], current[k] / current.active - prior[k] / prior.active]).sort((a,b) => a[1] - b[1]);
+        const [name, delta] = drops[0];
+        summary.append(el("p", delta <= -0.01 ? `前週より割合が最も下がった行動は「${name}」（${Math.round(delta * 100)}ポイント減）。利用者の声も確認しましょう。` : "前週より1ポイント以上減った行動はありません。"));
+      }
+      const gateBox = byId("gates");
+      gateBox.replaceChildren(el("p", from + " 〜 " + to + "・匿名端末単位", "meta"));
+      for (const [key, label] of [["week4Plan3","4週目に3日分以上の献立を決定"],["trialShop2","お試し中に買い物を2回以上完了"],["plusIntent","「プラスにする」を選択"]]) {
+        const g = gates[key];
+        const result = g.status === "insufficient_period" ? "期間不足" : g.status === "unmeasured" ? "未計測" : (g.met ? "達成 " : "未達 ") + g.rate + "%";
+        gateBox.append(el("p", label), el("strong", result + " ／ 目標 " + g.target + "%"), el("div", `${g.qualified} / ${g.eligible}台` + (g.pending ? `・判定待ち ${g.pending}台` : ""), "meta"));
+      }
+    } catch {
+      if (my === session && request === reportRequest) boxes.forEach(box => box.textContent = "集計を取得できません。再読み込みしてください。");
+    }
+  }
+  async function loadFeedback() {
+    const my = session, box = byId("feedback-list");
+    box.textContent = "読み込み中…";
+    try {
+      const { days } = await api("/api/admin/feedback");
+      if (my !== session) return;
+      const lists = await Promise.all(days.slice(-14).reverse().map(day => api("/api/admin/feedback?day=" + encodeURIComponent(day))));
+      if (my !== session) return;
+      box.replaceChildren();
+      for (const list of lists) for (const item of [...list.items].reverse()) {
+        const card = el("details", null, "fold");
+        card.append(el("summary", list.day + "　" + item.message.slice(0, 32)), el("p", item.message));
+        box.append(card);
+      }
+      if (!box.childElementCount) box.textContent = "まだ届いていません。";
+    } catch { if (my === session) box.textContent = "ご意見を取得できません。"; }
+  }
+  byId("growth-link").onclick = () => showTab("growth");
   function renderTodo() {
     const box = document.getElementById("todo"), ps = last.seed?.parentStock;
-    if (!ps) return;
     box.textContent = "";
     const items = [];
     const add = (level, text, action, go) => items.push({ level, text, action, go });
     const objOpen = (last.objections || []).filter((x) => x.status !== "done");
     if (objOpen.length) add("warn", `⚡️ 使う人からの間違いの知らせが ${objOpen.length}件 まだです（献立に出ているレシピの間違い）。`, "異議を見る", () => showTab("objections"));
-    if ((ps.idealMissing || []).length) add("warn", `⭐ 理想の12品のうち、親の料理名の辞書から外れている料理：${ps.idealMissing.join("・")}。外れている間は補充されません（📚 レシピ・親の「外した料理名」で戻せます）。`, "外した料理名を見る", () => { showTab("recipes"); document.getElementById("dish-tools").scrollIntoView({ block: "start" }); });
-    const idealLack = ps.parents.filter((p) => p.ideal && lackOf(p, ps)).sort((a, b) => lackOf(b, ps) - lackOf(a, ps));
-    if (idealLack.length) add("warn", `⭐ 理想の12品で作り方が足りない料理：${idealLack.slice(0, 5).map((p) => `${p.name}（あと${lackOf(p, ps)}）`).join("・")}${idealLack.length > 5 ? ` ほか${idealLack.length - 5}品` : ""}。自動補充がいちばん先に探します。`, "レシピ一覧で見る", () => { setRecipeFilter("ideal"); showTab("recipes"); });
-    const low = Object.entries(ps.gaps || {}).filter(([, g]) => g.gap > 0.02).sort((a, b) => b[1].gap - a[1].gap);
-    if (low.length) add("info", `🐟 目安より少ない分野：${low.map(([name, g]) => `${name} ${Math.round(g.share * 100)}%（目安 ${Math.round(g.target * 100)}%）`).join("・")}。理想の12品の次に補充します。`);
-    const soon = (last.recipes || []).filter(expiringSoon);
-    if (soon.length) add("info", `⏳ 7日以内に新着から外れる料理：${soon.length}品（外れた料理は休ませ、新着が足りなければ0円で戻ります）。`, "一覧で見る", () => { setRecipeFilter("expiring"); showTab("recipes"); });
-    const tcNone = (last.recipes || []).filter(RL_FILTER.tcnone).length, tcPart = (last.recipes || []).filter(RL_FILTER.tcpart).length;
-    if (tcNone || tcPart) add("info", `⏱ 手順の「▶ 時刻」がない新着：${tcNone}品・一部だけ：${tcPart}品（作る画面で動画の場面に飛べない）。`, "時刻なしを見る", () => { setRecipeFilter("tcnone"); showTab("recipes"); });
-    const noMin = (last.recipes || []).filter((r) => r.trend && !r.minutes).length;
-    if (noMin) add("info", `⏱ 調理時間が不明の新着：${noMin}品（20分以内かどうか分からず、献立の時間の条件で選ばれにくい）。`, "一覧で見る", () => { setRecipeFilter("nominutes"); showTab("recipes"); });
-    if (ps.today.added >= ps.perDay.added || ps.today.ai >= ps.perDay.ai) add("ok", `今日の自動補充は上限まで使いました（料理 ${ps.today.added}品・AI ${ps.today.ai}回）。明日また続きます。`);
-    const m = (last.catalog?.cost || [])[0];
-    if (m && m.cap && m.yen / m.cap >= 0.9) add("warn", `💴 今月の費用が上限の ${Math.round((m.yen / m.cap) * 100)}% です（${yen(m.yen)} / ${yen(m.cap)}）。上限に届くと自動補充と利用者の読み取りが止まります。`, "集めるを見る", () => showTab("seed"));
+    if ((ps?.idealMissing || []).length) add("warn", `⭐ 理想の12品のうち、親の料理名の辞書から外れている料理：${ps.idealMissing.join("・")}。外れている間は補充されません（📚 レシピ・親の「外した料理名」で戻せます）。`, "外した料理名を見る", () => { showTab("recipes"); document.getElementById("dish-tools").scrollIntoView({ block: "start" }); });
+    const urgent = items.splice(0);
+    if (!last.objections) urgent.push({ level: "info", text: last.objError ? "間違いの報告を取得できません。再読み込みしてください。" : "間違いの報告を確認中…" });
+    if (ps) {
+      const idealLack = ps.parents.filter((p) => p.ideal && lackOf(p, ps)).sort((a, b) => lackOf(b, ps) - lackOf(a, ps));
+      if (idealLack.length) add("warn", `⭐ 理想の12品で作り方が足りない料理：${idealLack.slice(0, 5).map((p) => `${p.name}（あと${lackOf(p, ps)}）`).join("・")}${idealLack.length > 5 ? ` ほか${idealLack.length - 5}品` : ""}。自動補充がいちばん先に探します。`, "レシピ一覧で見る", () => { setRecipeFilter("ideal"); showTab("recipes"); });
+      const low = Object.entries(ps.gaps || {}).filter(([, g]) => g.gap > 0.02).sort((a, b) => b[1].gap - a[1].gap);
+      if (low.length) add("info", `🐟 目安より少ない分野：${low.map(([name, g]) => `${name} ${Math.round(g.share * 100)}%（目安 ${Math.round(g.target * 100)}%）`).join("・")}。理想の12品の次に補充します。`);
+      const soon = (last.recipes || []).filter(expiringSoon);
+      if (soon.length) add("info", `⏳ 7日以内に新着から外れる料理：${soon.length}品（外れた料理は休ませ、新着が足りなければ0円で戻ります）。`, "一覧で見る", () => { setRecipeFilter("expiring"); showTab("recipes"); });
+      const tcNone = (last.recipes || []).filter(RL_FILTER.tcnone).length, tcPart = (last.recipes || []).filter(RL_FILTER.tcpart).length;
+      if (tcNone || tcPart) add("info", `⏱ 手順の「▶ 時刻」がない新着：${tcNone}品・一部だけ：${tcPart}品（作る画面で動画の場面に飛べない）。`, "時刻なしを見る", () => { setRecipeFilter("tcnone"); showTab("recipes"); });
+      const noMin = (last.recipes || []).filter((r) => r.trend && !r.minutes).length;
+      if (noMin) add("info", `⏱ 調理時間が不明の新着：${noMin}品（20分以内かどうか分からず、献立の時間の条件で選ばれにくい）。`, "一覧で見る", () => { setRecipeFilter("nominutes"); showTab("recipes"); });
+      if (ps.today.added >= ps.perDay.added || ps.today.ai >= ps.perDay.ai) add("ok", `今日の自動補充は上限まで使いました（料理 ${ps.today.added}品・AI ${ps.today.ai}回）。明日また続きます。`);
+    } else urgent.push({ level: "info", text: "品ぞろえの確認は未完了です。" });
+    const notes = byId("stock-notes");
+    notes.replaceChildren();
+    notes.hidden = !items.length;
+    for (const item of items.splice(0)) {
+      const line = el("p", item.text);
+      if (item.action) {
+        const button = el("button", item.action, "quiet small");
+        button.onclick = item.go;
+        line.append(button);
+      }
+      notes.append(line);
+    }
+    const m = last.catalog?.cost?.find(x => x.month === japanDay(0).slice(0, 7));
+    if (m && m.cap && m.yen / m.cap >= 0.9) add("warn", `💴 今月の費用が上限の ${Math.round((m.yen / m.cap) * 100)}% です（${yen(m.yen)} / ${yen(m.cap)}）。上限に届くと自動補充と利用者の読み取りが止まります。`, "費用を見る", () => showTab("growth"));
+    items.push(...urgent);
     if (!items.length) { box.append(el("p", "✓ いま確認することはありません。", "empty")); return; }
     const ul = el("ul", undefined, "todo");
     for (const x of items) {
@@ -878,12 +966,27 @@
   function renderCatalog() {
     const data = last.catalog || {};
     const cost = document.getElementById("cost"); cost.textContent = "";
-    if ((data.cost || []).length) { const m = data.cost[0]; cost.append(meter(m.yen, m.cap, `${m.month} の新着集め（${m.calibrated ? "実測の単価" : "目安"}）`, `${yen(m.yen)} / ${yen(m.cap)}`)); const sc = scroll(table(["月", "費用", "上限", "AI の回数", "1回の単価"], data.cost.map((x) => [x.month, yen(x.yen), yen(x.cap), x.ai, Number.isFinite(x.yenPerAi) ? `${x.yenPerAi}円` : "—"]), [1, 2, 3], null, { id: "cost", sort: [0, "desc"] })); sc.style.marginTop = "8px"; cost.append(sc); }
+    if ((data.cost || []).length) { const m = data.cost[0];
+      const today = japanDay(0);
+      if (m.month === today.slice(0,7)) {
+        const days = new Date(Date.UTC(+today.slice(0,4), +today.slice(5,7), 0)).getUTCDate();
+        cost.append(el("p", "月末の目安 " + yen(Math.round(m.yen * days / +today.slice(8))) + "（今日までの日平均から推定・上限適用前）"));
+      }
+      cost.append(meter(m.yen, m.cap, `${m.month} の新着集め（${m.calibrated ? "実測の単価" : "目安"}）`, `${yen(m.yen)} / ${yen(m.cap)}`)); const sc = scroll(table(["月", "費用", "上限", "AI の回数", "1回の単価"], data.cost.map((x) => [x.month, yen(x.yen), yen(x.cap), x.ai, Number.isFinite(x.yenPerAi) ? `${x.yenPerAi}円` : "—"]), [1, 2, 3], null, { id: "cost", sort: [0, "desc"] })); sc.style.marginTop = "8px"; cost.append(sc); }
     else cost.append(el("p", "まだありません。", "empty"));
     const ask = document.getElementById("ask"); ask.textContent = "";
     ask.append((data.askConsent || []).length ? table(["投稿者", "献立に入った回数", "動画"], data.askConsent.map((a) => [a.channelTitle || a.channelId, a.planned, a.videos]), [1, 2], null, { id: "ask", sort: [1, "desc"] }) : el("p", "いまはいません。", "empty"));
     const items = document.getElementById("items"); items.textContent = "";
     const list = data.items || [];
+    const review = byId("review-dishes");
+    review.replaceChildren();
+    const candidates = list.filter(i => i.planned >= 5 && i.cooked === 0).sort((a,b) => b.planned - a.planned).slice(0,3);
+    if (candidates.length) review.append(el("p", "献立に5回以上入り、調理の記録がない料理（上位3品）"));
+    for (const i of candidates) {
+      const button = el("button", (i.title || i.videoId) + "・" + i.planned + "回", "quiet small");
+      button.onclick = () => openRecipe(i.videoId);
+      review.append(button);
+    }
     items.append(list.length ? table(["料理", "献立に入った", "採用率", "候補に出た", "作った", "投稿者", "残す", "同意"], list.map((i) => [i.title || i.videoId, i.planned, i.rate == null ? "—" : `${i.rate}%`, i.shown, i.cooked, i.channelTitle, i.kept ? "✓" : "", i.publicConsent ? "✓" : ""]), [1, 2, 3, 4], (ri) => openRecipe(list[ri].videoId), { wide: true, id: "items", sort: [1, "desc"], wrap: [0] }) : el("p", "まだありません（献立の候補に出ると数えます）。", "empty"));
   }
   // 🍲 親の料理名
@@ -1212,11 +1315,15 @@
     loadRecipes().catch(() => {});
     loadDishes().catch(() => {});
     loadBackfill().catch(() => {});
-    loadObjections().catch(() => {});
+    loadGrowth();
+    last.objections = null;
+    last.objError = false;
+    loadObjections().catch(() => { if (my === session) { last.objError = true; renderTodo(); byId("obj-list").textContent = "取得できません。"; } });
+    if (!byId("panel-objections").hidden && byId("feedback-list").textContent !== "読み込み中…") loadFeedback();
     try {
       const [seed, catalog] = await Promise.all([api("/api/admin/trends/seed"), api("/api/admin/catalog")]);
       if (my !== session) return;
-      last = { seed, catalog, dishes: last.dishes, recipes: last.recipes };
+      Object.assign(last, { seed, catalog });
       renderAll();
       // 読み込めたら、合言葉の欄は畳む（上の「合言葉を消す」で戻せる）。
       document.getElementById("login-box").hidden = true;
@@ -1282,6 +1389,7 @@
   async function loadObjections() {
     const my = session;
     const days = ((await api("/api/admin/objections")).days || []).slice(-14).reverse();
+    if (my !== session) return;
     const lists = await Promise.all(days.map((d) => api(`/api/admin/objections?day=${encodeURIComponent(d)}`)));
     if (my !== session) return;
     // 知らせを受け取る端末の数（アプリの設定 → 意見・お問い合わせ → 🛠 運営の方へ）。
@@ -1314,11 +1422,12 @@
   document.getElementById("obj-open-only").addEventListener("change", renderObjections);
   document.getElementById("obj-reload").addEventListener("click", () => loadObjections().catch((error) => { status.textContent = error.message; }));
   // ── タブ ──
-  const TABS = ["home", "objections", "recipes", "seed", "adopt", "creators"];
+  const TABS = ["home", "growth", "objections", "recipes", "seed", "adopt", "creators"];
   // 覚える名前を変えて、並べ替えた後の最初は「🎯 進み具合」から開く（2026-11-03）。
-  const TAB_KEY = "ripigochi-admin-tab-v2";
+  const TAB_KEY = "ripigochi-admin-tab-v3";
   function showTab(name, { save = true } = {}) {
     for (const t of TABS) { document.getElementById(`tab-${t}`).setAttribute("aria-selected", String(t === name)); document.getElementById(`panel-${t}`).hidden = t !== name; }
+    if (name === "objections" && token && !DEMO) loadFeedback();
     if (save) try { localStorage.setItem(TAB_KEY, name); } catch {}
   }
   TABS.forEach((t) => document.getElementById(`tab-${t}`).addEventListener("click", () => showTab(t)));
@@ -2229,7 +2338,6 @@
     load();
   });
   // ── デモ（?demo=1）：サンプルの数字で「📈 採用率」「🤝 投稿者」の見え方を確かめる。サーバーには何も送らない（2026-10-28 のユーザーの要望）。 ──
-  const DEMO = new URLSearchParams(location.search).has("demo");
   function demoCatalog() {
     const month = new Date().toISOString().slice(0, 7);
     const prev = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 15).toISOString().slice(0, 7);
@@ -2254,7 +2362,7 @@
     last = { seed: null, catalog: demoCatalog() };
     document.getElementById("demo-banner").hidden = false;
     document.getElementById("login-box").hidden = true;
-    for (const t of ["home", "seed", "recipes"]) document.getElementById(`tab-${t}`).disabled = true;
+    for (const t of ["home", "growth", "objections", "seed", "recipes"]) document.getElementById(`tab-${t}`).disabled = true;
     renderCatalog();
     showTab("adopt", { save: false }); // デモで開いたタブは覚えない（次にふつうに開いた時は進み具合から）
     status.textContent = "🧪 デモ";
@@ -2266,7 +2374,7 @@
     runStatus.textContent = ""; progress(false);
     document.querySelector("#added-box > summary").textContent = "増えた料理";
     const dlg = document.getElementById("recipe"); if (dlg.open) dlg.close();
-    for (const id of ["goal", "todo", "tc-overview", "ideal", "shares", "stage", "queries", "stages", "sources", "parents", "portfolio", "learn", "added", "items", "cost", "ask", "stage-progress", "waves-left", "dish-candidates", "dish-other", "rl-list", "rl-count", "backfill", "tc-check"]) document.getElementById(id).textContent = "";
+    for (const id of ["pulse", "weekly", "gates", "feedback-list", "obj-list", "obj-count", "obj-devices", "stock-notes", "review-dishes", "goal", "todo", "tc-overview", "ideal", "shares", "stage", "queries", "stages", "sources", "parents", "portfolio", "learn", "added", "items", "cost", "ask", "stage-progress", "waves-left", "dish-candidates", "dish-other", "rl-list", "rl-count", "backfill", "tc-check"]) document.getElementById(id).textContent = "";
     // 目標の欄は隠し、畳んだ記録の見出しの要点の数字も消す（合言葉を消した後に管理の数字を残さない。review fix #144）。
     document.getElementById("goal").hidden = true;
     document.querySelectorAll("details > summary .sum").forEach((x) => x.remove());

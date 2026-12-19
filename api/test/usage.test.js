@@ -36,3 +36,22 @@ test('usage: "cook it again" from a record is counted by number only (meal_repla
   assert.deepEqual((await store.get('usage/2026-10-08')).envelope.users.eeeeeeee5.e, { meal_replanned: 2 });
   assert.equal((await book.report('2026-10-08', '2026-10-08')).byDay[0].replanned, 50);
 });
+
+test('weekly: distinct devices, cooking days, retention and privacy', async () => {
+  const store = createMemorySyncStore();
+  const book = createUsageBook(store, { now: () => Date.parse('2026-12-20') });
+  const row = { n: 1, e: { meal_cooked: 4, shopping_completed: 2, plan_confirmed: 1 } };
+  for (const day of [5, 6, 12, 13, 14, 19]) {
+    const users = { device111: row };
+    if (day === 5 || day === 12) users['extra' + day] = row;
+    if (day === 19) users.device222 = row;
+    await store.put('usage/2026-12-' + String(day).padStart(2, '0'), { users });
+  }
+  const report = await book.report('2026-12-01', '2026-12-19');
+  assert.deepEqual(report.weekly.current, { active: 2, decided: 2, shopped: 2, cooked: 2, rated: 0, regular: 1 });
+  assert.equal(report.weekly.retention, 50);
+  assert.equal(report.weekly.returned, 1);
+  assert.ok(!JSON.stringify(report).includes('device111'));
+  assert.equal((await book.report('2026-12-07', '2026-12-19')).weekly, null);
+  assert.equal((await book.report('2026-11-01', '2026-11-14')).weekly.retention, null);
+});

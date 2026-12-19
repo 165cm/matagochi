@@ -106,6 +106,36 @@ function gateSummary(devices, { from, to, effectiveTo, windowDays, hasPlanDays, 
   };
 }
 
+// 直近とその前の7日間。日ごとの行を端末ごとにまとめ、識別子は返さない。
+function weeklyCollector(end) {
+  const weeks = [new Map(), new Map()];
+  function collect(day, rows) {
+    const index = Math.floor((Date.parse(end) - Date.parse(day)) / (7 * DAY));
+    const week = weeks[index];
+    if (!week) return;
+    for (const [id, { e = {} }] of Object.entries(rows)) {
+      const d = week.get(id) || { cooked: 0 };
+      if (e.meal_cooked) d.cooked++;
+      if (e.plan_confirmed) d.decided = true;
+      if (e.shopping_completed) d.shopped = true;
+      if (e.meal_rated) d.rated = true;
+      week.set(id, d);
+    }
+  }
+  function summary() {
+    const [current, prior] = weeks;
+    const counts = weeks.map(week => {
+      const devices = [...week.values()];
+      const count = key => devices.filter(d => d[key]).length;
+      return { active: week.size, decided: count("decided"), shopped: count("shopped"),
+        cooked: count("cooked"), rated: count("rated"), regular: devices.filter(d => d.cooked >= 3).length };
+    });
+    const returned = [...prior.keys()].filter(id => current.has(id)).length;
+    return { current: counts[0], prior: counts[1], returned, retention: rateOf(returned, prior.size) };
+  }
+  return { collect, summary };
+}
+
 export function createUsageBook(store, { now = Date.now } = {}) {
   const key = (day) => `usage/${day}`;
   return {
@@ -135,16 +165,18 @@ export function createUsageBook(store, { now = Date.now } = {}) {
       const days = [];
       for (let t = Date.parse(from + "T12:00:00Z"); t <= Date.parse(to + "T12:00:00Z") && days.length < 120; t += DAY) days.push(new Date(t).toISOString().slice(0, 10));
       const byDay = [], byAge = {};
+      const weekly = days.length >= 14 && days.at(-1) <= tokyoDate(now()) ? weeklyCollector(days.at(-1)) : null;
       const collector = usageGateCollector({ from, to, scanTo: days[days.length - 1], today: tokyoDate(now()) });
       for (const day of days) {
         const userMap = (await store.get(key(day)))?.envelope.users || {};
         collector.collect(day, userMap);
+        weekly?.collect(day, userMap);
         const users = Object.values(userMap);
         const share = (ev) => users.length ? Math.round((users.filter((u) => u.e?.[ev]).length / users.length) * 100) : 0;
         byDay.push({ day, users: users.length, synced: users.filter((u) => u.s).length, cooked: share("meal_cooked"), rated: share("meal_rated"), decided: share("plan_confirmed"), replanned: share("meal_replanned") });
         for (const u of users) { const b = bucketOf(u.n); byAge[b] ||= { users: 0, cooked: 0, rated: 0, decided: 0 }; byAge[b].users += 1; for (const [k, ev] of [["cooked", "meal_cooked"], ["rated", "meal_rated"], ["decided", "plan_confirmed"]]) if (u.e?.[ev]) byAge[b][k] += 1; }
       }
-      return { from, to, byDay, byAge, gates: collector.summary() };
+      return { from, to, byDay, byAge, weekly: weekly?.summary() ?? null, gates: collector.summary() };
     }
   };
 }
