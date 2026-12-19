@@ -1245,6 +1245,9 @@ test("今夜の4皿 §64-2 消去法: ✕ swaps one card in place, what was remo
   assert.deepEqual([after[0], after[1], after[3]], [before[0], before[1], before[3]], "the other three stay where they are");
   assert.ok(!before.includes(after[2]), "a new dish in the same place");
   assert.deepEqual(ids(), after, "the same when drawn again");
+  // 日によって先にパスした1品が魚になる。次の2品だけで判定する。
+  run(`handleDailyAction("life-swap-undo",{})`);
+  assert.equal(run("swapRemoved.length"), 0);
   // 魚を2品消すと「🙅 少なめに：🐟 魚」。並ぶ料理から魚が外れる
   // 魚だけが共通の2品。「こってり」「ピリ辛」も共通だとそちらが少なめになり、主食（おかず・丼）まで同じだと
   // 「魚か、おかずか分からない」で少なめにしないので、主食の違う2品を選ぶ（2026-11-14 に最初の48品を作り直した）
