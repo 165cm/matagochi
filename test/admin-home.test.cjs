@@ -84,3 +84,16 @@ test("review fixes (#225): redraws are coalesced and the KPI tiles share one bui
   assert.match(html, /function kpiTile\(/);
   assert.equal((html.match(/el\("div", undefined, "kpi"\)/g) || []).length, 0, "no hand-built tiles left");
 });
+
+test("weekly review compares rates, handles missing weeks and avoids recommendations for small samples", () => {
+  const review = new Function(html.slice(html.indexOf("function weeklyReview("), html.indexOf("function renderWeeklyReview(")) + "; return weeklyReview;")();
+  const labels = {active:"利用", decided:"決定", cooked:"調理"};
+  const prior = {active:20, decided:14, cooked:10};
+  const run = current => review(current, prior, labels);
+  assert.equal(run({active:0, decided:0, cooked:0}).rows[0].after, null);
+  assert.equal(run({active:9, decided:0, cooked:0}).target, undefined);
+  assert.equal(run({active:10, decided:7, cooked:5}).target, undefined);
+  assert.equal(run({active:20, decided:13, cooked:12}).target, "first-week");
+  assert.equal(run({active:20, decided:12, cooked:7}).target, "adopt");
+  assert.equal(review({...prior, rated:0}, {...prior, rated:4}, {rated:"評価"}).target,"objections");
+});
