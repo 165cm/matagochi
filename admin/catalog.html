@@ -72,6 +72,10 @@
   ol.steps li.warn { outline: 2px solid var(--s2); outline-offset: 2px; border-radius: 6px; }
   .run-status { font-weight: 700; margin: 0; font-size: 14px; } .run-status:empty { display: none; }
   .meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 6px 16px; }
+  .week-review { margin: 12px 0; padding: 12px; border-left: 3px solid var(--tomato); background: var(--surface); border-radius: 6px; }
+  .week-review p { margin: 4px 0 8px; }
+  #weekly details .head { font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  #weekly details button { margin-top: 10px; }
   .meter .line { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); }
   .meter .line b { color: var(--ink); }
   .bar { position: relative; height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 2px; }
@@ -775,6 +779,80 @@
     box.append(el("p", `献立を決めた${data.decided}台のうち、初週に「作った」の記録がない端末は${decidedWithoutCooking}台です。`));
     if (decidedWithoutCooking) box.append(el("p", "予定日が翌週のことや、記録を忘れた可能性もあります。", "meta"));
   }
+  // 利用端末数の変化と、各行動を記録した端末の割合の変化を分ける。
+  function weeklyReview(current, prior, labels) {
+    const rows = Object.keys(labels).filter(k => k !== "active").map(key => {
+      const before = prior.active ? 100 * prior[key] / prior.active : null;
+      const after = current.active ? 100 * current[key] / current.active : null;
+      const delta = before == null || after == null ? null : after - before;
+      return { key, label: labels[key], before, after, delta };
+    });
+    if (!current.active || !prior.active) return { rows, note: "記録のない週があります。利用状況の送信と集計期間を確認してください。" };
+    if (Math.min(current.active, prior.active) < 10) return { rows, note: "10台未満の週があるため、改善の優先順位は保留します。" };
+    const sorted = [...rows].sort((a,b) => a.delta - b.delta);
+    const low = sorted[0], high = sorted.at(-1);
+    const gain = high.delta >= 5 ? `「${high.label}」が${high.delta.toFixed(1)}ポイント上昇。` : "";
+    if (low.delta > -5) return { rows, note: gain + "5ポイント以上下がった行動はありません。" };
+    const actions = {
+      regular: ["数日分の献立を続けにくいという声がないか確認しましょう。", "objections"],
+      decided: ["初週の献立決定率を確認し、初めての提案を見直しましょう。", "first-week"],
+      shopped: ["買い物リストの使いにくさに関する声を確認しましょう。", "objections"],
+      cooked: ["献立に入っても調理記録がない料理の材料と手順を確認しましょう。", "adopt"],
+      rated: ["評価するタイミングや操作に関する声を確認しましょう。", "objections"]
+    };
+    const [hint, target] = actions[low.key];
+    return { rows, note: gain + `「${low.label}」が${(-low.delta).toFixed(1)}ポイント低下。` + hint, target };
+  }
+  function renderWeeklyReview(summary, current, prior, labels, period, retentionText) {
+    const { rows, note, target } = weeklyReview(current, prior, labels);
+    const comparison = japanDay(-14) + " 〜 " + japanDay(-8);
+    const report = el("div", null, "week-review");
+    report.append(el("strong", "今週の確認ポイント"), el("p", note));
+    if (target) {
+      const button = el("button", { "first-week": "初めの7日間を見る", objections: "利用者の声を見る", adopt: "料理の採用率を見る" }[target], "quiet small");
+      button.onclick = () => {
+        if (target !== "first-week") showTab(target);
+        const dest = target === "first-week" ? byId(target).parentElement : byId("panel-" + target);
+        dest.tabIndex = -1;
+        dest.focus({ preventScroll: true });
+        dest.scrollIntoView({ block: "start" });
+      };
+      report.append(button);
+    }
+    summary.append(report);
+    const lines = ["リピごち 週次レポート", "前週 " + comparison + "（" + prior.active + "台）", "直近 " + period + "（" + current.active + "台）", retentionText, note];
+    const percent = n => n == null ? "—" : n.toFixed(1) + "%";
+    const details = el("details", null, "fold");
+    details.append(el("summary", "行動別の割合と週次レポート"));
+    details.append(el("p", lines.slice(1,3).join(" ／ "), "meta"));
+    for (const row of rows) {
+      const change = row.delta == null ? "" : "（" + (row.delta > 0 ? "+" : "") + row.delta.toFixed(1) + "pt）";
+      const values = percent(row.before) + " → " + percent(row.after) + change;
+      const line = el("div", null, "head");
+      line.append(el("span", row.label), el("b", values));
+      details.append(line);
+      lines.push(row.label + " " + values);
+    }
+    const copy = el("button", "レポートをコピー", "quiet small");
+    const status = el("p", "", "meta");
+    status.setAttribute("role", "status");
+    copy.onclick = async () => {
+      const text = lines.join("\n");
+      try { await navigator.clipboard.writeText(text); status.textContent = "コピーしました。"; }
+      catch {
+        const field = el("textarea");
+        field.readOnly = true;
+        field.value = text;
+        field.rows = 8;
+        field.style.width = "100%";
+        field.setAttribute("aria-label", "週次レポート");
+        status.replaceChildren("選択した文章をコピーしてください。", field);
+        field.select();
+      }
+    };
+    details.append(copy, status);
+    summary.append(details);
+  }
   async function loadGrowth() {
     const my = session, request = ++reportRequest;
     const from = japanDay(-56), to = japanDay(-1);
@@ -796,11 +874,7 @@
       byId("pulse").replaceChildren(el("p", period, "meta"), tiles, el("p", retentionText));
       const summary = byId("weekly");
       summary.replaceChildren(el("p", period, "meta"), tiles.cloneNode(true), el("p", retentionText));
-      if (current.active && prior.active) {
-        const drops = Object.keys(labels).filter(k => k !== "active").map(k => [labels[k], current[k] / current.active - prior[k] / prior.active]).sort((a,b) => a[1] - b[1]);
-        const [name, delta] = drops[0];
-        summary.append(el("p", delta <= -0.01 ? `前週より割合が最も下がった行動は「${name}」（${Math.round(delta * 100)}ポイント減）。利用者の声も確認しましょう。` : "前週より1ポイント以上減った行動はありません。"));
-      }
+      renderWeeklyReview(summary, current, prior, labels, period, retentionText);
       renderFirstWeek(firstWeek, from, to);
       const gateBox = byId("gates");
       gateBox.replaceChildren(el("p", from + " 〜 " + to + "・匿名端末単位", "meta"));
