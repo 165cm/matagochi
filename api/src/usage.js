@@ -31,12 +31,22 @@ function usageGateCollector({ from, to, scanTo = to, today = "" }) {
       let dev = devices.get(anon);
       if (!dev) {
         dev = { cohortStart: "", trialStart: "", plusIntent: false, days: [] };
+        // 初日の送信を確認できた端末だけを対象にする。途中参加や開始日の再設定を除く。
+        if (row.n === 0) dev.first = { start: day, end: addDays(day, 6) };
         devices.set(anon, dev);
       }
       const n = Math.max(0, Math.floor(Number(row?.n) || 0));
       const inferredStart = addDays(day, -n);
       if (!dev.cohortStart || inferredStart < dev.cohortStart) dev.cohortStart = inferredStart;
       const e = row?.e || {};
+      const first = dev.first;
+      if (first && day <= first.end) {
+        if (day !== first.start) first.returned = true;
+        if (e.plan_confirmed) first.decided = true;
+        if (e.shopping_completed) first.shopped = true;
+        if (e.meal_cooked) first.cooked = true;
+        if (e.meal_rated) first.rated = true;
+      }
       const trialStarted = Math.max(0, Math.floor(Number(e.trial_started) || 0));
       if (trialStarted > 0) {
         hasTrialStarted = true;
@@ -50,7 +60,18 @@ function usageGateCollector({ from, to, scanTo = to, today = "" }) {
     }
   }
 
-  return { collect, summary: () => gateSummary(devices, { from, to, effectiveTo, windowDays, hasPlanDays, hasTrialStarted }) };
+  function firstWeek() {
+    const result = { eligible: 0, pending: 0, returned: 0, decided: 0, shopped: 0, cooked: 0, rated: 0, decidedWithoutCooking: 0 };
+    for (const { first } of devices.values()) {
+      if (!first) continue;
+      if (first.end > effectiveTo) { result.pending++; continue; }
+      result.eligible++;
+      for (const key of ["returned", "decided", "shopped", "cooked", "rated"]) if (first[key]) result[key]++;
+      if (first.decided && !first.cooked) result.decidedWithoutCooking++;
+    }
+    return result;
+  }
+  return { collect, firstWeek, summary: () => gateSummary(devices, { from, to, effectiveTo, windowDays, hasPlanDays, hasTrialStarted }) };
 }
 
 export function summarizeUsageGates(dailyUsers, options) {
@@ -176,7 +197,7 @@ export function createUsageBook(store, { now = Date.now } = {}) {
         byDay.push({ day, users: users.length, synced: users.filter((u) => u.s).length, cooked: share("meal_cooked"), rated: share("meal_rated"), decided: share("plan_confirmed"), replanned: share("meal_replanned") });
         for (const u of users) { const b = bucketOf(u.n); byAge[b] ||= { users: 0, cooked: 0, rated: 0, decided: 0 }; byAge[b].users += 1; for (const [k, ev] of [["cooked", "meal_cooked"], ["rated", "meal_rated"], ["decided", "plan_confirmed"]]) if (u.e?.[ev]) byAge[b][k] += 1; }
       }
-      return { from, to, byDay, byAge, weekly: weekly?.summary() ?? null, gates: collector.summary() };
+      return { from, to, byDay, byAge, firstWeek: collector.firstWeek(), weekly: weekly?.summary() ?? null, gates: collector.summary() };
     }
   };
 }

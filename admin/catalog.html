@@ -309,6 +309,10 @@
   <div id="panel-growth" role="tabpanel" aria-labelledby="tab-growth" hidden style="display:grid;gap:10px">
     <section><h2>週の振り返り</h2><div id="weekly"></div>
       <p class="meta">集計に参加した端末ごとに、各行動を週1回まで数えます。継続率は前の7日間にも記録があった端末のうち、直近7日にも記録がある割合です。少数のときは変動に注意してください。</p></section>
+    <section><h2>初めの7日間</h2>
+      <div id="first-week"></div>
+      <p class="meta">初期設定を終えた日に記録が届いた端末が対象です。各行動を別々に数えるため、順番や離脱の理由は分かりません。</p>
+    </section>
     <section><h2>課金の合格ライン</h2><div id="gates"></div></section>
     <section><h2>月の費用（新着集め）</h2><div id="cost" style="margin-top:8px"><p class="empty">—</p></div></section>
   </div>
@@ -756,13 +760,28 @@
   const byId = id => document.getElementById(id);
   const japanDay = offset => new Date(Date.now() + (9 + offset * 24) * 3600000).toISOString().slice(0, 10);
   let reportRequest = 0;
+  function renderFirstWeek(data, from, to) {
+    const box = byId("first-week");
+    if (!data) { box.textContent = "初週の集計は準備中です。"; return; }
+    const { eligible, pending, decidedWithoutCooking } = data;
+    box.replaceChildren(el("p", `集計期間 ${from} 〜 ${to}・対象 ${eligible}台・7日経過待ち ${pending}台`, "meta"));
+    if (!eligible) {
+      box.append(el("p", "初日から7日間の集計を終えた端末はまだありません。"));
+      return;
+    }
+    for (const [key, label] of [["decided","献立を決めた"],["shopped","買い物を完了"],["cooked","作った"],["rated","評価した"],["returned","2〜7日目にも利用"]]) {
+      box.append(meter(data[key], eligible, label, `${data[key]}台・${pct(data[key], eligible)}`));
+    }
+    box.append(el("p", `献立を決めた${data.decided}台のうち、初週に「作った」の記録がない端末は${decidedWithoutCooking}台です。`));
+    if (decidedWithoutCooking) box.append(el("p", "予定日が翌週のことや、記録を忘れた可能性もあります。", "meta"));
+  }
   async function loadGrowth() {
     const my = session, request = ++reportRequest;
     const from = japanDay(-56), to = japanDay(-1);
-    const boxes = ["pulse", "weekly", "gates"].map(byId);
+    const boxes = ["pulse", "weekly", "first-week", "gates"].map(byId);
     boxes.forEach(box => box.textContent = "集計しています…");
     try {
-      const { weekly, gates } = await api(`/api/admin/usage?from=${from}&to=${to}`);
+      const { weekly, gates, firstWeek } = await api(`/api/admin/usage?from=${from}&to=${to}`);
       if (my !== session || request !== reportRequest) return;
       if (!weekly || !gates) throw new Error();
       const { current, prior, returned, retention } = weekly;
@@ -782,6 +801,7 @@
         const [name, delta] = drops[0];
         summary.append(el("p", delta <= -0.01 ? `前週より割合が最も下がった行動は「${name}」（${Math.round(delta * 100)}ポイント減）。利用者の声も確認しましょう。` : "前週より1ポイント以上減った行動はありません。"));
       }
+      renderFirstWeek(firstWeek, from, to);
       const gateBox = byId("gates");
       gateBox.replaceChildren(el("p", from + " 〜 " + to + "・匿名端末単位", "meta"));
       for (const [key, label] of [["week4Plan3","4週目に3日分以上の献立を決定"],["trialShop2","お試し中に買い物を2回以上完了"],["plusIntent","「プラスにする」を選択"]]) {
@@ -2374,7 +2394,7 @@
     runStatus.textContent = ""; progress(false);
     document.querySelector("#added-box > summary").textContent = "増えた料理";
     const dlg = document.getElementById("recipe"); if (dlg.open) dlg.close();
-    for (const id of ["pulse", "weekly", "gates", "feedback-list", "obj-list", "obj-count", "obj-devices", "stock-notes", "review-dishes", "goal", "todo", "tc-overview", "ideal", "shares", "stage", "queries", "stages", "sources", "parents", "portfolio", "learn", "added", "items", "cost", "ask", "stage-progress", "waves-left", "dish-candidates", "dish-other", "rl-list", "rl-count", "backfill", "tc-check"]) document.getElementById(id).textContent = "";
+    for (const id of ["pulse", "weekly", "first-week", "gates", "feedback-list", "obj-list", "obj-count", "obj-devices", "stock-notes", "review-dishes", "goal", "todo", "tc-overview", "ideal", "shares", "stage", "queries", "stages", "sources", "parents", "portfolio", "learn", "added", "items", "cost", "ask", "stage-progress", "waves-left", "dish-candidates", "dish-other", "rl-list", "rl-count", "backfill", "tc-check"]) document.getElementById(id).textContent = "";
     // 目標の欄は隠し、畳んだ記録の見出しの要点の数字も消す（合言葉を消した後に管理の数字を残さない。review fix #144）。
     document.getElementById("goal").hidden = true;
     document.querySelectorAll("details > summary .sum").forEach((x) => x.remove());

@@ -16,7 +16,6 @@
 次の大きな山は **深いパーソナライズ → YouTube の取り込みと基本カタログ → 3日／3日＋3日／5日の献立 → 記録と好みの変化**（`docs/PERSONALIZE_PLAN.md`。PR 1〜7 で段階的に）。TikTok・Instagram の新規の自動解析は対象外になった。
 
 ## 作業中（担当を1行ずつ。同じファイルを触らない）
-
 Codex：codex/yohaku-concepts（docs/yohaku/・docs/CURRENT_TASK.md・docs/APP_MAP.md・docs/UI_RULES.md・daily-ui.js・plan-moves.js・styles.css・assets/yohaku/・版・test/lifestyle.test.cjs）。STEP 7確認済み、PR作成前。
 
 Codex：codex/easier-dinner の統合・検証済み、レビュー待ち。Claude（人数換算）、Gemini（匿名集計）の分担作業は完了。
@@ -134,7 +133,9 @@ Codex：codex/admin-hidden-entry で設定の版番号から管理画面への�
 
 ## 最近終わったこと（新しい順）
 
-- 2026-12-20 Codex・codex/admin-growth（レビュー待ち）：管理ホーム、週次の成長と費用、利用者の声、料理の点検候補。次は初回体験と料理別の満足度の計測設計。
+- 2026-12-20 Codex・codex/first-week（レビュー待ち）：成長・費用に初週の行動、再利用、献立決定後の調理未記録を追加。次は料理別の満足度の計測設計。
+
+- 2026-12-20 Codex・codex/admin-growth（#289 マージ済み）：管理ホーム、週次の成長と費用、利用者の声、料理の点検候補。
 
 - アプリ全体の見直し（#252〜#255、公開済み。全体の案は `docs/UX_REDESIGN.md`）：①献立タブをしずかに（決定ボタン1つ・変えるのは「⇄ 変更」だけ。APP_MAP §76）②決定直後のまとめ「もう考えなくて大丈夫」（§77）③レシピタブに図鑑（おすすめ／🃏 図鑑／わたしのレシピ。§78）④使わなくなった下書きトレイのしくみの片づけ。確かめていないこと：記録がたまった状態・家族で共有している状態（同じ日の競合を選ぶ画面）・リズムを使わない設定の実画面
 
