@@ -1000,14 +1000,17 @@
     const list = data.items || [];
     const review = byId("review-dishes");
     review.replaceChildren();
-    const candidates = list.filter(i => i.planned >= 5 && i.cooked === 0).sort((a,b) => b.planned - a.planned).slice(0,3);
-    if (candidates.length) review.append(el("p", "献立に5回以上入り、調理の記録がない料理（上位3品）"));
-    for (const i of candidates) {
-      const button = el("button", (i.title || i.videoId) + "・" + i.planned + "回", "quiet small");
+    review.append(el("p", "また食べたい率は、協力者の初回評価のうち「明日でも」〜「月1回」の割合。5件未満は非表示です。", "meta"));
+    const priorities = list.filter(i => i.available !== false && ((i.repeatRate != null && i.repeatRate < 50) || (i.planned >= 5 && i.cooked === 0)))
+      .sort((a, b) => Number(b.repeatRate != null && b.repeatRate < 50) - Number(a.repeatRate != null && a.repeatRate < 50) || b.planned - a.planned).slice(0, 3);
+    if (priorities.length) review.append(el("h3", "点検候補・上位3品"));
+    for (const i of priorities) {
+      const reason = i.repeatRate != null && i.repeatRate < 50 ? `また食べたい ${i.repeatRate}%（${i.ratings}件）` : `献立${i.planned}回・調理記録なし`;
+      const button = el("button", (i.title || i.videoId) + "・" + reason, "quiet small");
       button.onclick = () => openRecipe(i.videoId);
       review.append(button);
     }
-    items.append(list.length ? table(["料理", "献立に入った", "採用率", "候補に出た", "作った", "投稿者", "残す", "同意"], list.map((i) => [i.title || i.videoId, i.planned, i.rate == null ? "—" : `${i.rate}%`, i.shown, i.cooked, i.channelTitle, i.kept ? "✓" : "", i.publicConsent ? "✓" : ""]), [1, 2, 3, 4], (ri) => openRecipe(list[ri].videoId), { wide: true, id: "items", sort: [1, "desc"], wrap: [0] }) : el("p", "まだありません（献立の候補に出ると数えます）。", "empty"));
+    items.append(list.length ? table(["料理", "献立に入った", "採用率", "候補に出た", "作った", "また食べたい率", "評価数", "投稿者", "残す", "同意"], list.map((i) => [i.title || i.videoId, i.planned, i.rate == null ? "—" : `${i.rate}%`, i.shown, i.cooked, i.repeatRate == null ? "—" : i.repeatRate + "%", i.ratings || 0, i.channelTitle, i.kept ? "✓" : "", i.publicConsent ? "✓" : ""]), [1, 2, 3, 4, 5, 6], (ri) => openRecipe(list[ri].videoId), { wide: true, id: "items", sort: [1, "desc"], wrap: [0] }) : el("p", "まだありません（献立の候補に出ると数えます）。", "empty"));
   }
   // 🍲 親の料理名
   const SOURCE = { seed: "最初の辞書", promoted: "格上げ", alias: "別名" };

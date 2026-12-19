@@ -179,3 +179,19 @@ test('review fix (#116 r2): if returning the unused calls is saved but the reply
   assert.ok(calls() <= 4, `never more than the monthly cap of 4 (${calls()})`);
   assert.ok((await store.get('trends/cost')).envelope.months['2026-10'].ai >= calls(), 'never counted low');
 });
+
+test('repeat votes: one choice per source and video a day, minimum five, no ranking weight', async () => {
+  const book = createPopularBook(createMemorySyncStore(), { catalog: fakeCatalog() });
+  const vote = (who, kind) => book.record({ videoId: ids[0], kind }, who);
+  await vote('first', 'repeatSoon');
+  assert.equal((await vote('first', 'repeatLater')).counted, false);
+  for (const who of ['b', 'c', 'd']) await vote(who, 'repeatLater');
+  assert.equal((await book.stats())[0].repeatRate, null);
+  await vote('e', 'repeatSoon');
+  const [row] = await book.stats();
+  assert.equal(row.ratings, 5);
+  assert.equal(row.repeatRate, 40);
+  assert.ok(!('repeatSoon' in row));
+  assert.equal(row.planned, 0);
+  assert.equal((await book.top()).items.length, 0);
+});
