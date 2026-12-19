@@ -55,3 +55,14 @@ test('weekly: distinct devices, cooking days, retention and privacy', async () =
   assert.equal((await book.report('2026-12-07', '2026-12-19')).weekly, null);
   assert.equal((await book.report('2026-11-01', '2026-11-14')).weekly.retention, null);
 });
+
+test('first week: requires day zero, counts independent actions through day seven, separates pending', async () => {
+  const store = createMemorySyncStore();
+  const book = createUsageBook(store, { now: () => Date.parse('2026-12-20') });
+  const start = { n: 0, e: { plan_confirmed: 3 } };
+  await store.put('usage/2026-12-01', { users: { a: start, b: start, c: { n: 2, e: {} }, d: { n: 0, e: { meal_cooked: 1 } } } });
+  await store.put('usage/2026-12-07', { users: { a: { n: 6, e: { meal_cooked: 2, shopping_completed: 3, meal_rated: 1, plan_confirmed: 1 } }, c: start } });
+  await store.put('usage/2026-12-08', { users: { b: { n: 7, e: { meal_cooked: 1 } }, pending: start } });
+  const r = await book.report('2026-12-01', '2026-12-13');
+  assert.deepEqual(r.firstWeek, { eligible: 3, pending: 1, returned: 1, decided: 2, shopped: 1, cooked: 2, rated: 1, decidedWithoutCooking: 1 });
+});
