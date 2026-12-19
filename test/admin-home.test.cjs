@@ -8,8 +8,8 @@ const html = fs.readFileSync(path.join(__dirname, "..", "admin", "catalog.html")
 
 test("tabs are ordered by how often they are checked, the progress tab opens first, and the dish-name tab is merged into recipes", () => {
   const order = [...html.matchAll(/role="tab" id="tab-(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(order, ["home", "objections", "recipes", "seed", "adopt", "creators"]);
-  assert.match(html, /const TABS = \["home", "objections", "recipes", "seed", "adopt", "creators"\]/);
+  assert.deepEqual(order, ["home", "growth", "objections", "recipes", "seed", "adopt", "creators"]);
+  assert.match(html, /const TABS = \["home", "growth", "objections", "recipes", "seed", "adopt", "creators"\]/);
   assert.match(html, /id="tab-home" aria-controls="panel-home" aria-selected="true"/);
   assert.match(html, /<div id="panel-home" role="tabpanel" aria-labelledby="tab-home" style=/, "the progress panel is visible by default");
   assert.doesNotMatch(html, /panel-dishes|tab-dishes|showTab\("dishes"\)/);
@@ -19,7 +19,7 @@ test("tabs are ordered by how often they are checked, the progress tab opens fir
 
 test("the progress tab has the goal, the to-do list, the timecode overview, the ideal 12, the shares and the parents to refill", () => {
   const panel = html.slice(html.indexOf('<div id="panel-home"'), html.indexOf('<div id="panel-seed"'));
-  for (const id of ["goal", "todo", "tc-overview", "ideal", "shares", "parents"]) assert.match(panel, new RegExp(`id="${id}"`), id);
+  for (const id of ["pulse", "goal", "todo", "tc-overview", "ideal", "shares", "parents"]) assert.match(panel, new RegExp(`id="${id}"`), id);
   assert.match(html, /function renderHome\(\) \{ renderGoal\(\); renderTodo\(\); renderTcOverview\(\); renderIdeal\(\); renderShares\(\); renderLack\(\); \}/);
   assert.match(html.slice(html.indexOf("function renderObjections"), html.indexOf("function renderObjections") + 600), /renderTodo\(\)/);
   assert.match(html.slice(html.indexOf("async function loadRecipes"), html.indexOf("function showParent(")), /renderTodo\(\); renderTcOverview\(\)/);
@@ -61,7 +61,7 @@ test("review fixes kept: counts match, empty parents explain themselves, the dem
 test("logout clears the new progress areas", () => {
   const handler = html.slice(html.indexOf('getElementById("logout").addEventListener'), html.indexOf("load();\n</script>"));
   const cleared = JSON.parse(handler.match(/for \(const id of (\[[^\]]*\])\)/)[1]);
-  for (const id of ["goal", "todo", "tc-overview", "ideal", "shares", "parents"]) assert.ok(cleared.includes(id), id);
+  for (const id of ["pulse", "goal", "todo", "tc-overview", "ideal", "shares", "parents"]) assert.ok(cleared.includes(id), id);
   for (const id of cleared) assert.match(html, new RegExp(`id="${id}"`), `${id} still exists`);
 });
 
