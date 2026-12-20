@@ -130,14 +130,15 @@ test("LP surface visible text is less than half of full LP text via progressive 
   );
 });
 
-test("LP order (2026-11-16): what changes → how to use → details folded → pricing → FAQ → origin story → final CTA", () => {
+test("LP order (2026-12-20): how to use → changes → taste → month → details folded → pricing → FAQ → origin story → final CTA", () => {
   const at = (needle) => { const i = html.indexOf(needle); assert.ok(i > 0, `missing ${needle}`); return i; };
-  const order = ['class="hero"', 'id="change"', 'id="how"', 'id="grow"', 'id="more"', 'id="pricing"', 'id="faq"', 'class="story"', 'class="final-cta"'].map(at);
+  const order = ['class="hero"', 'id="how"', 'id="change"', 'id="grow"', 'id="month"', 'id="more"', 'id="pricing"', 'id="faq"', 'class="story"', 'class="final-cta"'].map(at);
   assert.deepEqual([...order].sort((a, b) => a - b), order, "sections are in the agreed order");
-  // これまで → リピごちで（それぞれ4つ。2026-11-17：2つの箱と矢印）
-  const box = (cls) => html.slice(html.indexOf(`ba-box ${cls}`), html.indexOf("</ul>", html.indexOf(`ba-box ${cls}`)));
-  assert.equal((box("is-before").match(/<li>/g) || []).length, 4);
-  assert.equal((box("is-after").match(/<li>/g) || []).length, 4);
+  assert.match(html, /最大3品/);
+  assert.match(html, /今日は疲れた/);
+  assert.match(html, /月の食卓/);
+  assert.equal((html.match(/data-example="/g) || []).length, 3);
+  assert.equal((html.match(/2026年12月31日/g) || []).length, 1);
   // 使い方：絵 → タブ → 文字（タブは絵と文字の間）
   assert.ok(at('class="steps-figs"') < at('class="step-tabs"') && at('class="step-tabs"') < at('id="step-panel-1"'));
   // くわしい機能は、閉じたアコーディオンの中（開いたままにしない）
@@ -145,5 +146,5 @@ test("LP order (2026-11-16): what changes → how to use → details folded → 
   assert.equal(acc.length, 6);
   assert.ok(acc.every((t) => !/\bopen\b/.test(t)), "feature details start closed");
   for (const id of ["cook-mode", "personalize", "features", "keep", "together", "quiz"]) assert.ok(at(`id="${id}"`) > at('id="more"') && at(`id="${id}"`) < at('id="pricing"'), `${id} lives inside the folded details`);
-  for (const cls of [".ba-box", ".ba-arrow", ".acc", ".grow-line", ".steps-side"]) assert.ok(css.includes(cls), `styles.css should define ${cls}`);
+  for (const cls of [".moments", ".taste-demo", ".acc", ".week", ".steps-side"]) assert.ok(css.includes(cls), `styles.css should define ${cls}`);
 });

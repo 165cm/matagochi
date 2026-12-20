@@ -142,3 +142,12 @@ const WAITLIST = {
     if (finalCta) new IntersectionObserver((entries) => { finalVisible = entries[0].isIntersecting; update(); }).observe(finalCta);
   }
 })();
+
+// LP内だけの体験。アプリの評価や記録には触れない。
+const examples = document.querySelectorAll(".taste-demo [data-example]");
+examples.forEach((choice) => {
+  choice.addEventListener("click", () => {
+    examples.forEach((button) => button.setAttribute("aria-pressed", String(button === choice)));
+    document.querySelector(".taste-demo [aria-live]").textContent = choice.dataset.example;
+  });
+});
