@@ -89,7 +89,8 @@ test('PR 4b: GET /api/admin/catalog needs the admin token and lists adoption, co
   const r = await fetch(base + '/api/admin/catalog', { headers: { Authorization: 'Bearer admin-test-token' } });
   assert.equal(r.status, 200);
   const body = await r.json();
-  assert.deepEqual(Object.keys(body).sort(), ['askConsent', 'cost', 'items']);
+  assert.deepEqual(Object.keys(body).sort(), ['alerts', 'askConsent', 'cost', 'items']);
+  assert.deepEqual(body.alerts, []);
 });
 
 test('review fix (#116): the AI calls are reserved in trends/cost before calling; if that cannot be saved, no AI is called and the run is not "done"', async () => {

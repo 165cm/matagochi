@@ -145,19 +145,22 @@ function handlePushAction(action) {
 const ADMIN_PUSH_KEY = "ripigochi-admin-push";
 let adminPushBusy = false, adminPushMessage = "";
 function adminPushEndpoint() { try { return localStorage.getItem(ADMIN_PUSH_KEY) || ""; } catch { return ""; } }
+const adminOpsOn = () => { try { return localStorage.getItem("ripigochi-admin-ops") === "on"; } catch { return false; } };
 async function enableAdminPush() {
   if (adminPushBusy) return;
   const token = String(document.querySelector("#admin-push-token")?.value || "").trim();
   if (!token) { adminPushMessage = "管理の合言葉を入れてください。"; render(); return; }
+  const operations = !!document.querySelector("#admin-ops")?.checked;
   adminPushBusy = true; adminPushMessage = ""; render();
   try {
     const sub = await ensurePushSubscription();
     const auth = { Authorization: `Bearer ${token}` };
-    await pushPost("/api/admin/push/subscribe", { subscription: sub.toJSON() }, auth);
-    try { localStorage.setItem(ADMIN_PUSH_KEY, sub.endpoint); } catch {}
+    const registration = await pushPost("/api/admin/push/subscribe", { subscription: sub.toJSON(), operations }, auth);
+    try { localStorage.setItem(ADMIN_PUSH_KEY, sub.endpoint); localStorage.setItem("ripigochi-admin-ops", registration.operations ? "on" : "off"); } catch {}
+    if (operations && !registration.operations) adminPushMessage = "費用・補充の通知はまだ利用できません。後で設定を更新してください。";
     // 試しの1件は、この端末にだけ（Claude review #217）。
-    await pushPost("/api/admin/push/test", { endpoint: sub.endpoint }, auth).catch(() => {});
-    showToast("この端末に「異議あり」の知らせが届きます。試しに1件送りました。");
+    const tested = await pushPost("/api/admin/push/test", { endpoint: sub.endpoint }, auth).catch(() => null);
+    showToast(tested ? "運営の通知を設定し、試しに1件送りました。" : "設定しましたが、テスト通知を送れませんでした。");
   } catch (error) {
     adminPushMessage = error.message || "うまくいきませんでした。";
   }
@@ -165,8 +168,16 @@ async function enableAdminPush() {
 }
 async function disableAdminPush() {
   const endpoint = adminPushEndpoint();
-  if (endpoint) await pushPost("/api/admin/push/unsubscribe", { endpoint }).catch(() => {});
-  try { localStorage.removeItem(ADMIN_PUSH_KEY); } catch {}
+  if (adminPushBusy) return;
+  adminPushBusy = true;
+  try {
+    if (endpoint) await pushPost("/api/admin/push/unsubscribe", { endpoint });
+  } catch {
+    adminPushMessage = "停止できませんでした。通信を確認してもう一度お試しください。";
+    adminPushBusy = false; render(); return;
+  }
+  adminPushBusy = false; adminPushMessage = "";
+  try { localStorage.removeItem(ADMIN_PUSH_KEY); localStorage.removeItem("ripigochi-admin-ops"); } catch {}
   // 献立の通知もオフなら、端末の登録も外す（Claude review #217）。
   if (!pushInfo().endpoint) try { const sub = await currentSubscription(); await sub?.unsubscribe(); } catch {}
   showToast("運営の知らせを止めました。");
@@ -176,11 +187,16 @@ function renderAdminPush() {
   const st = pushState();
   let body;
   if (["install", "unsupported", "denied"].includes(st)) body = '<p class="small muted">この端末では通知を受け取れません（上の「通知」の案内をご覧ください）。</p>';
-  else if (adminPushEndpoint()) body = `<p class="small">✓ この端末に「⚡️ 異議あり」の知らせが届きます（続けて届いた時は15分に1回にまとめます）。</p><button type="button" class="text-button" data-action="life-admin-push-off">受け取るのをやめる</button>`;
-  else body = `<p class="small">「⚡️ 異議あり」が届いたら、この端末に通知します。</p>
-    <input id="admin-push-token" class="input" type="password" autocomplete="off" placeholder="管理の合言葉" aria-label="管理の合言葉">
-    ${dailyButton("life-admin-push-on", adminPushBusy ? "準備しています…" : "⚡️ この端末で受け取る", adminPushBusy ? "disabled" : "")}
-    ${adminPushMessage ? `<p class="form-error">${escapeHtml(adminPushMessage)}</p>` : ""}`;
+  else {
+    const registered = !!adminPushEndpoint();
+    body = `${registered ? `<p class="small">✓ この端末に「異議あり」${adminOpsOn() ? "と費用・補充の通知" : "の通知"}が届きます。</p>` : '<p class="small">レシピの間違い報告をこの端末に通知します。</p>'}
+      <label class="small"><input type="checkbox" id="admin-ops" ${adminOpsOn() ? "checked" : ""}> 費用と自動補充の警告も受け取る</label>
+      <p class="small muted">日本時間8〜21時。新着集めの費用が月上限の90%・100%に達した時や、補充の完了が確認できない時などに知らせます。</p>
+      <input id="admin-push-token" class="input" type="password" autocomplete="off" placeholder="管理の合言葉" aria-label="管理の合言葉">
+      ${dailyButton("life-admin-push-on", adminPushBusy ? "準備しています…" : registered ? "通知設定を更新" : "⚡️ この端末で受け取る", adminPushBusy ? "disabled" : "")}
+      ${registered ? '<button type="button" class="text-button" data-action="life-admin-push-off">受け取るのをやめる</button>' : ""}
+      ${adminPushMessage ? `<p class="form-error">${escapeHtml(adminPushMessage)}</p>` : ""}`;
+  }
   return `<details class="admin-push"${adminPushEndpoint() || adminPushMessage ? " open" : ""}><summary>🛠 運営の方へ</summary>${body}</details>`;
 }
 function handleAdminPushAction(action) {

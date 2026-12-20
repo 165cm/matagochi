@@ -23,6 +23,7 @@ import { createChannelStats } from "./channelStats.js";
 import { checkStepTimes, refineStepTimes, ISSUE_LABEL } from "./timecodeCheck.js";
 import { usage, usageYen } from "./aiUsage.js";
 import { rewriteGuide, guideLimit, listedGuide, stepsKey, GUIDE_ISSUE_LABEL } from "./rewrite.js";
+import { operationAlerts } from "./operations.js";
 import { createPushDesk } from "./push.js";
 import { createWeeklyMenu } from "./weeklyMenu.js";
 import { createFeedbackDesk } from "./feedback.js";
@@ -101,7 +102,9 @@ export function createApp(env = process.env, deps = {}) {
     yenPerImage: Number(env.ILLUST_YEN_PER_IMAGE) > 0 ? Number(env.ILLUST_YEN_PER_IMAGE) : ILLUST_YEN_PER_IMAGE });
   const skillJudge = createSkillJudge(recipeStore, { judge: deps.judgeDishPhoto || ((image) => judgeDishPhoto(image, env)), reserveBudget: () => catalog.reserveAnalysisBudget(), now: deps.now || Date.now });
   const variantSearch = createVariantSearch(recipeStore, { search: searchQuota.wrap(rawSearch, "variant"), optedOut: () => creatorDesk.optedOut(), now: deps.now || Date.now });
-  const pushDesk = createPushDesk(recipeStore, { send: deps.sendPush, subject: env.PUSH_SUBJECT || "https://165cm.github.io/matagochi/", now: deps.now || Date.now });
+  const readOperations = async (cost) => operationAlerts(cost || await trendBook.cost(),
+    (await recipeStore.get("trends/refill"))?.envelope, (deps.now || Date.now)());
+  const pushDesk = createPushDesk(recipeStore, { readOperations, send: deps.sendPush, subject: env.PUSH_SUBJECT || "https://165cm.github.io/matagochi/", now: deps.now || Date.now });
   const feedbackDesk = createFeedbackDesk(recipeStore, { now: deps.now || Date.now });
   const usageBook = createUsageBook(recipeStore, { now: deps.now || Date.now });
   const weeklyMenu = createWeeklyMenu(recipeStore, { drawBoard: deps.drawMenuBoard || ((images, spec) => drawMenuBoard(images, spec, env)), check: deps.checkMenuBoard !== undefined ? deps.checkMenuBoard : ((image) => checkMenuBoard(image, env)), describe: deps.describeMenu || ((dishes) => describeMenu(dishes, env)), tickets, reserveBudget: () => catalog.reserveAnalysisBudget(), now: deps.now || Date.now });
@@ -463,7 +466,8 @@ export function createApp(env = process.env, deps = {}) {
         const a = (ask[i.channelId] ||= { channelId: i.channelId, channelTitle: i.channelTitle, videos: 0, planned: 0 });
         a.videos += 1; a.planned += i.planned;
       }
-      return { cost: await trendBook.cost(), items, askConsent: Object.values(ask).sort((a, b) => b.planned - a.planned) };
+      const cost = await trendBook.cost();
+      return { cost, alerts: await readOperations(cost).catch(() => null), items, askConsent: Object.values(ask).sort((a, b) => b.planned - a.planned) };
     })());
   });
   // 新着の手動の一括収集（初期投資）：1段階＝ yen 円まで（月の上限の中）。押すたびに、終わっていない段階の続きから。
