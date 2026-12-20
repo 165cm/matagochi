@@ -815,11 +815,12 @@
     const k = el("div", undefined, "kpis");
     const tile = (label, value, note, good) => kpiTile(label, value, note, { good });
     const m = last.catalog?.cost?.find(x => x.month === japanDay(0).slice(0, 7));
+    const reserved = ps.today.at && !Object.hasOwn(ps.today, "reason");
     k.append(
       tile("⭐ 理想の12品そろった", `${idealDone} / ${idealAll}`, !idealAll ? "対象なし" : missing.length ? `辞書から外れている ${missing.length}品` : idealDone === idealAll ? "そろいました" : `あと ${ideal.reduce((a, p) => a + lackOf(p, ps), 0)}品`, idealAll > 0 && !missing.length && idealDone === idealAll),
       tile("子のそろった親料理", `${ps.filled} / ${ps.parents.length}`, `${Math.round((ps.filled / Math.max(1, ps.parents.length)) * 100)}%`, ps.parents.length > 0 && ps.filled >= ps.parents.length),
       tile("見えている新着", `${ps.visible}品`, `目標 ${ps.target}品`, ps.visible >= ps.target),
-      tile("今日の自動補充（品）", `${ps.today.added} / ${ps.perDay.added}`, `AI ${ps.today.ai} / ${ps.perDay.ai}回`),
+      reserved ? tile("今日の自動補充", "確認中", "完了記録なし") : tile("今日の自動補充（品）", `${ps.today.added} / ${ps.perDay.added}`, `AI ${ps.today.ai} / ${ps.perDay.ai}回`),
       ...(m ? [tile("今月の費用", yen(m.yen), `上限 ${yen(m.cap)}`)] : []));
     box.append(head, k);
   }
@@ -989,7 +990,7 @@
       if (tcNone || tcPart) add("info", `⏱ 手順の「▶ 時刻」がない新着：${tcNone}品・一部だけ：${tcPart}品（作る画面で動画の場面に飛べない）。`, "時刻なしを見る", () => { setRecipeFilter("tcnone"); showTab("recipes"); });
       const noMin = (last.recipes || []).filter((r) => r.trend && !r.minutes).length;
       if (noMin) add("info", `⏱ 調理時間が不明の新着：${noMin}品（20分以内かどうか分からず、献立の時間の条件で選ばれにくい）。`, "一覧で見る", () => { setRecipeFilter("nominutes"); showTab("recipes"); });
-      if (ps.today.added >= ps.perDay.added || ps.today.ai >= ps.perDay.ai) add("ok", `今日の自動補充は上限まで使いました（料理 ${ps.today.added}品・AI ${ps.today.ai}回）。明日また続きます。`);
+      if (Object.hasOwn(ps.today, "reason") && (ps.today.added >= ps.perDay.added || ps.today.ai >= ps.perDay.ai)) add("ok", `今日の自動補充は上限まで使いました（料理 ${ps.today.added}品・AI ${ps.today.ai}回）。明日また続きます。`);
     } else urgent.push({ level: "info", text: "品ぞろえの確認は未完了です。" });
     const notes = byId("stock-notes");
     notes.replaceChildren();
@@ -1004,7 +1005,10 @@
       notes.append(line);
     }
     const m = last.catalog?.cost?.find(x => x.month === japanDay(0).slice(0, 7));
-    if (m && m.cap && m.yen / m.cap >= 0.9) add("warn", `💴 今月の費用が上限の ${Math.round((m.yen / m.cap) * 100)}% です（${yen(m.yen)} / ${yen(m.cap)}）。上限に届くと自動補充と利用者の読み取りが止まります。`, "費用を見る", () => showTab("growth"));
+    if (m?.cap > 0 && m.yen / m.cap >= 0.9) add("warn", `新着集めの費用が今月の上限の${Math.floor(m.yen / m.cap * 100)}%です（${yen(m.yen)} / ${yen(m.cap)}）。`, "費用を見る", openCost);
+    if (last.catalog?.alerts === null) add("info", "自動補充の点検結果を取得できません。再読み込みしてください。");
+    const refillAlert = last.catalog?.alerts?.find(a => a.group === "refill");
+    if (refillAlert) add("warn", refillAlert.body, "収集状況を見る", () => showTab("seed"));
     items.push(...urgent);
     if (!items.length) { box.append(el("p", "✓ いま確認することはありません。", "empty")); return; }
     const ul = el("ul", undefined, "todo");
@@ -1485,6 +1489,11 @@
   // レシピ一覧は先に届くことがあるので、親の在庫（そろい・優先順）が届いたら描き直す。
   function renderAll() { renderHome(); if (!rlState.withStock) queueRecipeList(); renderControls(); renderStage(); renderSources(); renderStages(); renderAdded(); renderLearn(); renderQueries(); renderCatalog(); }
   // アプリの「🛠 みんなのレシピを直す」から来た時（#recipe=動画ID）：合言葉が入ったら、そのレシピの「材料・人数」を開く（1回だけ。2026-12-10。APP_MAP §52-14）。
+  function openCost() {
+    showTab("growth");
+    byId("cost").parentElement.scrollIntoView({ block: "start" });
+  }
+  let alertTarget = location.hash;
   let linkRecipe = (/^#recipe=([\w-]{11})$/.exec(location.hash) || [])[1] || "";
   async function load() {
     if (!token) return;
@@ -1508,6 +1517,9 @@
       // 読み込めたら、合言葉の欄は畳む（上の「合言葉を消す」で戻せる）。
       document.getElementById("login-box").hidden = true;
       document.getElementById("logout").hidden = false; document.getElementById("reload").hidden = false;
+      if (alertTarget === "#cost") openCost();
+      if (alertTarget === "#refill") showTab("home");
+      alertTarget = "";
       status.textContent = `✓ ${new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })} に読み込み`;
     } catch (error) { if (my !== session) return; status.textContent = error.message; document.getElementById("login-box").hidden = false; }
   }
@@ -1573,7 +1585,7 @@
     const lists = await Promise.all(days.map((d) => api(`/api/admin/objections?day=${encodeURIComponent(d)}`)));
     if (my !== session) return;
     // 知らせを受け取る端末の数（アプリの設定 → 意見・お問い合わせ → 🛠 運営の方へ）。
-    api("/api/admin/push").then((d) => { if (my === session) document.getElementById("obj-devices").textContent = d.devices ? `📲 知らせを受け取る端末：${d.devices}台` : "📲 知らせを受け取る端末はまだありません（アプリの設定 →「意見・お問い合わせ」→「🛠 運営の方へ」で、管理の合言葉を入れて登録）。"; }).catch(() => {});
+    api("/api/admin/push").then((d) => { if (my === session) document.getElementById("obj-devices").textContent = d.devices ? `📲 報告の通知 ${d.devices}台・費用と補充の通知 ${d.operations ?? "—"}台` : "📲 知らせを受け取る端末はまだありません（アプリの設定 →「意見・お問い合わせ」→「🛠 運営の方へ」で、管理の合言葉を入れて登録）。"; }).catch(() => {});
     last.objections = lists.flatMap((x) => (x.items || []).map((i) => ({ ...i, day: x.day }))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     renderObjections();
   }

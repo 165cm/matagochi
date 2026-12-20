@@ -180,3 +180,27 @@ test("review: a count set by hand before the mark existed is kept while the vers
   assert.match(b.run("renderSourceNote(state.mealSlots[d].recipe, true, d)"), /元の人数 → 2人分/);
   assert.equal(b.run("own.sourceServings"), 2, "the saved copy (not in a decided meal) takes it");
 });
+
+test("operations notices are off by default, including existing admin devices", () => {
+  const { run } = app();
+  run('pushState = () => "off";localStorage.setItem("ripigochi-admin-push", "https://fcm.googleapis.com/x")');
+  assert.match(run("renderAdminPush()"), /id="admin-ops"/);
+  assert.doesNotMatch(run("renderAdminPush()"), /id="admin-ops" checked/);
+  run('localStorage.setItem("ripigochi-admin-ops","on")');
+  assert.match(run("renderAdminPush()"), /id="admin-ops" checked/);
+});
+
+test("admin operations opt-in and failed unsubscribe keep the device state accurate", async () => {
+  const { run } = app();
+  run(`document.querySelector = id => id === "#admin-ops" ? {checked:true} : {value:"test-password"};
+    ensurePushSubscription = async () => ({endpoint:"test-device",toJSON:()=>({endpoint:"test-device"})});
+    globalThis.calls = [];
+    pushPost = async (path, body) => {calls.push({path,body});return {ok:true,operations:body.operations};}`);
+  await run("enableAdminPush()");
+  assert.equal(run("calls[0].body.operations"), true);
+  assert.equal(run("adminOpsOn()"), true);
+  run('pushPost = async () => {throw new Error("offline")}');
+  await run("disableAdminPush()");
+  assert.equal(run("adminPushEndpoint()"), "test-device");
+  assert.match(run("adminPushMessage"), /停止できません/);
+});

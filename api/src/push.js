@@ -34,7 +34,7 @@ export function cleanSchedule(raw, now = Date.now()) {
     .map((x) => ({ ...x, at: new Date(x.at).toISOString() }));
 }
 
-export function createPushDesk(store, { send = (sub, payload, options) => webpush.sendNotification(sub, payload, options), subject = "https://165cm.github.io/matagochi/", now = Date.now } = {}) {
+export function createPushDesk(store, { readOperations = null, send = (sub, payload, options) => webpush.sendNotification(sub, payload, options), subject = "https://165cm.github.io/matagochi/", now = Date.now } = {}) {
   const required = () => { if (!store) throw new ApiError(503, "catalog_not_configured", "保存先が未設定です。"); };
   let vapid = null;
   async function keys() {
@@ -73,6 +73,35 @@ export function createPushDesk(store, { send = (sub, payload, options) => webpus
       }
     }
     return results.filter(Boolean).length;
+  }
+  // tick の排他取得後にだけ実行。成功した端末ごとに、費用は月・段階別、補充は日別に記録。
+  async function checkOperations(t) {
+    const hour = new Date(t + 9 * 3600000).getUTCHours();
+    if (!readOperations || hour < 8 || hour >= 21) return;
+    const subs = ((await store.get("push/admin"))?.envelope?.subs || []).filter(s => s.operations);
+    if (!subs.length) return;
+    const alerts = await readOperations();
+    for (const sub of subs) {
+      const sent = { ...sub.sentOps };
+      let changed = false;
+      for (const alert of alerts) {
+        const prev = sent[alert.group];
+        if (prev?.period === alert.period && prev.level >= alert.level) continue;
+        if (await sendAdmins(alert, [sub])) {
+          sent[alert.group] = { period: alert.period, level: alert.level };
+          changed = true;
+        }
+      }
+      if (!changed) continue;
+      for (let i = 0; i < 4; i++) {
+        const got = await store.get("push/admin");
+        const list = got?.envelope?.subs || [];
+        const entry = list.find(x => x.key === sub.key && x.at === sub.at);
+        if (!entry) break;
+        entry.sentOps = sent;
+        if (await store.put("push/admin", { subs: list }, { ifGeneration: got.generation })) break;
+      }
+    }
   }
   // 知らせのまとめの記録：送った時刻を進め、送った分だけ待ちの数を減らす／待ちの数を足す。
   async function markAdminSent(t, covered) {
@@ -137,8 +166,9 @@ export function createPushDesk(store, { send = (sub, payload, options) => webpus
       const key = keyOf(subscription.endpoint);
       for (let i = 0; i < 6; i += 1) {
         const got = await store.get("push/admin");
-        const subs = [...(got?.envelope?.subs || []).filter((x) => x.key !== key), { key, subscription, at: new Date(now()).toISOString() }].slice(-ADMIN_DEVICES);
-        if (await store.put("push/admin", { subs }, { ifGeneration: got?.generation ?? 0 }).catch(() => null)) return { ok: true, devices: subs.length };
+        const sentOps = got?.envelope?.subs?.find(x => x.key === key)?.sentOps || {};
+        const subs = [...(got?.envelope?.subs || []).filter((x) => x.key !== key), { key, subscription, operations: body.operations === true, sentOps, at: new Date(now()).toISOString() }].slice(-ADMIN_DEVICES);
+        if (await store.put("push/admin", { subs }, { ifGeneration: got?.generation ?? 0 }).catch(() => null)) return { ok: true, devices: subs.length, operations: body.operations === true };
       }
       throw new ApiError(429, "push_busy", "混雑しています。");
     },
@@ -152,9 +182,13 @@ export function createPushDesk(store, { send = (sub, payload, options) => webpus
         if (!got || subs.length === got.envelope.subs?.length) return { ok: true };
         if (await store.put("push/admin", { subs }, { ifGeneration: got.generation }).catch(() => null)) return { ok: true };
       }
-      return { ok: true };
+      throw new ApiError(429, "push_busy", "通知の停止ができませんでした。もう一度お試しください。");
     },
-    async adminDevices() { required(); return { devices: ((await store.get("push/admin"))?.envelope?.subs || []).length }; },
+    async adminDevices() {
+      required();
+      const subs = (await store.get("push/admin"))?.envelope?.subs || [];
+      return { devices: subs.length, operations: subs.filter(s => s.operations).length };
+    },
     // 異議を運営の端末へ。続けて届いた時は15分に1回にまとめる（間の分は数だけ数えて、次の知らせ・定期実行で送る）。
     // 送れてから「送った時刻」を進める（送れなかった時は数に足して、定期実行で送り直す。Claude review #217）。
     async notifyAdmins(item = {}) {
@@ -208,6 +242,7 @@ export function createPushDesk(store, { send = (sub, payload, options) => webpus
         const n = waiting.pending;
         if (await sendAdmins({ id: `objection-${t}`, title: "⚡️ 異議あり", body: `新しい知らせが${n}件あります。`, url: ADMIN_URL }).catch(() => 0)) await markAdminSent(t, n);
       }
+      await checkOperations(t).catch(() => console.warn("運営通知の点検に失敗しました"));
       return { sent, gone, subs: subs.length };
     }
   };
