@@ -3,39 +3,39 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>リピごち | 毎晩の「今日なに作ろう？」を、週1回に。夜ごはんの献立アプリ（2026年内は無料）</title>
-    <meta name="description" content="次の買い物までの夜ごはん（3日・5日・1週間から選べる）と買い物リストが30秒でそろい、使うほどわが家の好みに合っていく献立アプリ。YouTube動画を見ながら作れる料理モードつき。2026年12月31日までは開発期間として全機能無料・登録不要。" />
-    <meta property="og:title" content="リピごち（2026年内は全機能無料）| かぶらない、飽きない、また食べたい。" />
-    <meta property="og:description" content="毎晩の「今日なに作ろう？」を、週1回に。次の買い物までの献立と買い物リストが30秒（3日・5日・1週間から選べる）。作るたびに図鑑とわが家の定番が育ちます。2026年内は開発期間として全機能無料。" />
+    <title>リピごち｜今日、なに作ろう。献立と買い物をまとめておまかせ。</title>
+    <meta name="description" content="3日・5日・1週間の夜ごはんと買い物リストをまとめて提案。ひとりでも、家族でも。「また食べたい」を記録するほど、わが家好みの献立に。" />
+    <meta property="og:title" content="リピごち｜今日、なに作ろう。その悩み、まとめておまかせ。" />
+    <meta property="og:description" content="次の買い物までの献立から、疲れた日の予定変更まで。「また食べたい」を覚えて、わが家に合う夜ごはんを提案します。" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://165cm.github.io/matagochi/lp/" />
-    <meta property="og:image" content="https://165cm.github.io/matagochi/lp/assets/ogp-202611.jpg" />
+    <meta property="og:image" content="https://165cm.github.io/matagochi/lp/assets/ogp-supper.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="豚の生姜焼きのイラストと、「かぶらない、あきない、また食べたい。」「毎晩の今日何作ろう？を週1回に。」「2026年末まで全機能無料」の文字" />
+    <meta property="og:image:alt" content="豚こまの生姜焼きとよはく。今日、なに作ろう。その悩み、まとめておまかせ。" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://165cm.github.io/matagochi/lp/assets/ogp-202611.jpg" />
-    <meta name="twitter:image:alt" content="豚の生姜焼きのイラストと、「かぶらない、あきない、また食べたい。」の文字" />
+    <meta name="twitter:image" content="https://165cm.github.io/matagochi/lp/assets/ogp-supper.jpg" />
+    <meta name="twitter:image:alt" content="豚こまの生姜焼きとよはく。今日、なに作ろう。その悩み、まとめておまかせ。" />
     <meta name="theme-color" content="#fff8ee" />
     <link rel="canonical" href="https://165cm.github.io/matagochi/lp/" />
-    <link rel="icon" href="../icons/favicon-32.png?v=20261117-steps" />
+    <link rel="icon" href="../icons/favicon-32.png?v=20261220-supper" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Klee+One:wght@600&display=swap" />
     <link rel="preload" as="image" href="assets/screen-plan.webp" />
-    <link rel="stylesheet" href="styles.css?v=20261117-steps" />
+    <link rel="stylesheet" href="styles.css?v=20261220-supper" />
   </head>
   <body>
     <header class="site-header">
       <div class="container header-inner">
         <a class="brand" href="#top" aria-label="リピごち トップへ">
-          <img class="brand-icon" src="../icons/icon-192.png?v=20261117-steps" width="40" height="40" alt="" /><span class="logo">リピごち</span>
+          <img class="brand-icon" src="../icons/icon-192.png?v=20261220-supper" width="40" height="40" alt="" /><span class="logo">リピごち</span>
           <span class="beta-chip">BETA</span>
           <span class="hand brand-note">また、これ食べたい。</span>
         </a>
         <div class="header-actions">
-          <a class="header-link wide-only" href="#change">変わること</a>
+          <a class="header-link wide-only" href="#grow">わが家の好み</a>
           <a class="header-link wide-only" href="#how">使い方</a>
           <a class="button button-primary button-small" href="../?start=quick" data-cta="header">無料ではじめる</a>
         </div>
@@ -45,7 +45,7 @@
     <!-- 📮 わたしの食卓レビューの画像から来た人にだけ出す歓迎の帯（?from=review。APP_MAP §82） -->
     <div class="review-welcome" id="review-welcome" hidden>
       <div class="container review-welcome-inner">
-        <p><b>🍳 シェアされた「わたしの食卓」から、ようこそ</b><br /><small>あなたの夜ごはんも、記録すると1枚の絵になります（2026年内は全機能無料）</small></p>
+        <p><b>🍳 シェアされた「わたしの食卓」から、ようこそ</b><br /><small>あなたの夜ごはんも、記録すると1枚の絵になります</small></p>
         <a class="button button-primary button-small" href="../?start=quick" data-cta="review">はじめる</a>
       </div>
     </div>
@@ -53,69 +53,26 @@
     <main id="top">
       <!-- ファーストビュー -->
       <section class="hero">
-        <div class="container hero-grid">
-          <div class="hero-copy">
-            <p class="pill pill-beta"><span class="beta-dot" aria-hidden="true"></span>2026年内は全機能無料（登録不要）</p>
-            <h1><span class="nobr">かぶらない、</span><span class="nobr">飽きない、</span><br /><span class="marker nobr">また食べたい。</span></h1>
-            <p class="promise">毎晩の「今日なに作ろう？」を、<span class="nobr">週1回に。</span></p>
-            <p class="lead">
-              次の買い物までの献立と買い物リストが30秒。<br />
-              3日・5日・1週間、わが家のペースで。
-            </p>
-            <div class="cta-block">
-              <a class="button button-primary button-large" href="../?start=quick" data-cta="hero">無料ではじめる<span aria-hidden="true">›</span></a>
-              <div class="cta-sub">
-                <span>登録なし・30秒</span>
-                <span>年内ぜんぶ無料</span>
-              </div>
-            </div>
+        <div class="container supper">
+          <div>
+            <p class="hand">ひとりでも、家族でも。</p>
+            <h1>今日、なに作ろう。<br />その悩み、<br /><em>まとめておまかせ。</em></h1>
+            <p>次の買い物までの献立と、買うものをひとまとめ。<br />「また食べたい」を覚えて、わが家好みに。</p>
+            <a class="button button-primary button-large" href="../?start=quick" data-cta="hero">無料で献立を作ってみる<span aria-hidden="true">›</span></a>
+            <small>登録不要・ブラウザですぐに使えます</small>
           </div>
-          <div class="hero-visual">
-            <p class="hand note note-a" aria-hidden="true">次の買い物まで、<br />もう決まってる。</p>
-            <figure class="phone phone-hero">
-              <img src="assets/screen-plan.webp" width="640" height="1326" alt="リピごちの献立の画面。月曜から水曜の3日分の料理が写真と理由つきで並び、下に「この3日分で決定」のボタンと「買う物22品・使い回し 玉ねぎ・キャベツ」の1行" fetchpriority="high" />
-              <figcaption>いまの献立の画面</figcaption>
-            </figure>
-            <span class="sticker sticker-time" aria-hidden="true">🛒 買い物も1回で</span>
-            <span class="sticker sticker-list" aria-hidden="true">✋ 手と声で料理モード</span>
-          </div>
+          <figure class="supper-plate">
+            <img src="../assets/dishes/starter-51.webp" width="400" height="400" alt="千切りキャベツを添えた豚こまの生姜焼き" fetchpriority="high" />
+            <figcaption class="hand">今夜は、豚こまの生姜焼き。</figcaption>
+            <img src="../assets/yohaku/bowl.webp" alt="" width="144" height="144" />
+          </figure>
         </div>
       </section>
 
-      <!-- 使うと、こう変わる（ビフォーアフター） -->
-      <section class="change" id="change">
-        <div class="container narrow">
-          <p class="kicker center">使うと、こう変わる</p>
-          <h2 class="center">夕方の「どうしよう」が、<span class="marker nobr">なくなる。</span></h2>
-          <div class="ba-box is-before">
-            <figure class="ba-pic"><img src="assets/scene-before.webp" width="1000" height="747" alt="夕方のスーパーの野菜売り場で、ほぼ空のかごを持ち、スマホを見ながら困った顔で立ち止まる女性のイラスト" loading="lazy" decoding="async" /></figure>
-            <p class="ba-label">これまで</p>
-            <ul class="ba-items">
-              <li>帰りのスーパーで、献立を考えて立ち止まる</li>
-              <li>「なんでもいい」に、ひとりで悩む</li>
-              <li>使い切れなかった野菜を、週末に捨てる</li>
-              <li>「それ、おとといも食べたよ」と言われる</li>
-            </ul>
-          </div>
-          <p class="ba-arrow" aria-hidden="true"><span>リピごちを使うと</span></p>
-          <div class="ba-box is-after">
-            <figure class="ba-pic"><img src="assets/scene-after.webp" width="1000" height="747" alt="同じ売り場で、スマホの買い物リストを見ながら笑顔でキャベツを手に取る女性のイラスト。かごには玉ねぎ・鮭・豚肉が入っている" loading="lazy" decoding="async" /></figure>
-            <p class="ba-label">これから</p>
-            <ul class="ba-items">
-              <li>買う物はもうリストに。<b>迷わず回れる</b></li>
-              <li>次の買い物までの献立が、<b>理由つきで決まっている</b></li>
-              <li>同じ野菜を使い回して、<b>使い切れる</b></li>
-              <li>好物が、<b>恋しくなった頃に</b>また出てくる</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <!-- つかいかた（4ステップ） -->
       <section class="steps" id="how">
         <div class="container">
           <p class="kicker center">つかいかた（タップで切り替え）</p>
-          <h2 class="center">4ステップで、<span class="marker nobr">毎日の食卓が回る。</span></h2>
+          <h2 class="center">献立も、買い物も。<br /><span class="marker nobr">まとめて決めよう。</span></h2>
 
           <div class="steps-body">
             <div class="steps-figs">
@@ -133,7 +90,7 @@
           </div>
               <article class="step step-text is-active" id="step-panel-1" role="tabpanel" aria-labelledby="step-tab-1" data-step-panel="1">
               <div class="step-copy">
-              <h3>数日分を見て、決定を1回押すだけ。</h3>
+              <h3>3日・5日・1週間から選べます。</h3>
               <p>変えたい日は「⇄ 変更」で写真から選び直し。<strong>3分添え物</strong>も1タップ。</p>
               <details class="more-fold">
                 <summary>くわしい工夫を見る</summary>
@@ -195,39 +152,63 @@
         </div>
       </section>
 
-      <!-- 料理の例 -->
-      <section class="food-strip" aria-label="提案される料理の例">
-        <div class="marquee">
-          <div class="marquee-track">
-            <figure><img src="../assets/dishes/starter-51.webp" width="400" height="400" alt="豚こまの生姜焼き" loading="lazy" /><figcaption>豚こまの生姜焼き</figcaption></figure>
-            <figure><img src="../assets/dishes/starter-63.webp" width="400" height="400" alt="鮭のレモン塩ホイル焼き" loading="lazy" /><figcaption>鮭のレモン塩ホイル焼き</figcaption></figure>
-            <figure><img src="../assets/dishes/starter-85.webp" width="400" height="400" alt="親子丼" loading="lazy" /><figcaption>親子丼</figcaption></figure>
-            <figure><img src="../assets/dishes/starter-71.webp" width="400" height="400" alt="ひき肉の麻婆豆腐" loading="lazy" /><figcaption>ひき肉の麻婆豆腐</figcaption></figure>
-            <figure><img src="../assets/dishes/starter-97.webp" width="400" height="400" alt="冷凍うどんの焼きうどん" loading="lazy" /><figcaption>冷凍うどんの焼きうどん</figcaption></figure>
-            <figure><img src="../assets/dishes/starter-52.webp" width="400" height="400" alt="揚げ焼きの塩唐揚げ" loading="lazy" /><figcaption>揚げ焼きの塩唐揚げ</figcaption></figure>
-            <figure aria-hidden="true"><img src="../assets/dishes/starter-51.webp" width="400" height="400" alt="" loading="lazy" /><figcaption>豚こまの生姜焼き</figcaption></figure>
-            <figure aria-hidden="true"><img src="../assets/dishes/starter-63.webp" width="400" height="400" alt="" loading="lazy" /><figcaption>鮭のレモン塩ホイル焼き</figcaption></figure>
-            <figure aria-hidden="true"><img src="../assets/dishes/starter-85.webp" width="400" height="400" alt="" loading="lazy" /><figcaption>親子丼</figcaption></figure>
-            <figure aria-hidden="true"><img src="../assets/dishes/starter-71.webp" width="400" height="400" alt="" loading="lazy" /><figcaption>ひき肉の麻婆豆腐</figcaption></figure>
-            <figure aria-hidden="true"><img src="../assets/dishes/starter-97.webp" width="400" height="400" alt="" loading="lazy" /><figcaption>冷凍うどんの焼きうどん</figcaption></figure>
-            <figure aria-hidden="true"><img src="../assets/dishes/starter-52.webp" width="400" height="400" alt="" loading="lazy" /><figcaption>揚げ焼きの塩唐揚げ</figcaption></figure>
+      <!-- 買い物と予定の変更 -->
+      <section class="everyday" id="change">
+        <div class="container">
+          <h2>決めたあとも、<span class="nobr">気軽に変えられます。</span></h2>
+          <div class="moments">
+            <article>
+              <img src="../assets/dishes/starter-71.webp" alt="麻婆豆腐" loading="lazy" />
+              <h3>「もう一品、足そうかな」</h3>
+              <p>作る日は決めなくて大丈夫。最大3品まで、追加の材料も同じ買い物リストに。</p>
+            </article>
+            <article>
+              <img src="../assets/yohaku/rest.webp" alt="ひと休みするよはく" loading="lazy" />
+              <h3>「今日は疲れた」</h3>
+              <p>まずは10分以内で作れる候補から。今日は作らないと決めたら、献立を別の日に移せます。</p>
+            </article>
+            <article>
+              <img src="../assets/dishes/starter-85.webp" alt="親子丼" loading="lazy" />
+              <h3>「あの動画、作ってみたい」</h3>
+              <p>YouTubeのリンクから材料と手順を読み込み、献立に。料理中は見たい場面をくり返し再生できます。</p>
+            </article>
           </div>
         </div>
-        <figure class="lp-fig"><img src="assets/fig-auto-collect.webp" width="1200" height="670" alt="図解：たくさんのレシピ動画を、小さな妖精が料理ごとの棚（生姜焼き・親子丼・鮭のホイル焼き）に分けている。上に「毎日、自動で集まる」の札" loading="lazy" decoding="async" /></figure>
-        <p class="strip-note"><b>毎日、YouTubeから人気のレシピ動画が集まります。</b>同じ料理の作り方は1つにまとめ、ふだんの夜ごはん向けの料理から選べます。</p>
       </section>
 
-      <!-- つづけるほど良くなる -->
-      <section class="promise grow" id="grow">
-        <div class="container narrow">
-          <p class="kicker center">つづけるほど、わが家の味に</p>
-          <h2 class="center">1日目より、<span class="marker nobr">3か月目のほうが便利。</span></h2>
-          <ol class="grow-line">
-            <li><b>1日目</b><span><strong>次の買い物までの献立が決まる</strong><small>3日・5日・1週間から選べる。人数・時間・苦手なものに合わせる</small></span></li>
-            <li><b>1週目</b><span><strong>買い物のむだが減る</strong><small>家にある調味料を覚え、次から買う物に入れない</small></span></li>
-            <li><b>1か月</b><span><strong>好物が、ちょうどいい頃に出てくる</strong><small>食後の1タップ「次はいつ食べたい？」を覚えていく</small></span></li>
-            <li><b>3か月</b><span><strong>献立が、わが家の形になる</strong><small>記録から「魚の日を増やす？」と提案。図鑑もそろう</small></span></li>
-          </ol>
+      <section class="taste" id="grow">
+        <div class="container">
+          <div>
+            <img src="../assets/yohaku/note.webp" width="100" height="100" alt="メモをとるよはく" loading="lazy" />
+            <h2>食べるほど、<br />わが家の好みに。</h2>
+            <p>「また食べたい」の間隔は、人それぞれ。<br />食後にひとりずつ選ぶと、次の献立で好物が出てくるタイミングが変わります。</p>
+          </div>
+          <div class="taste-demo">
+            <img src="../assets/dishes/starter-63.webp" width="148" height="148" alt="鮭のレモン塩ホイル焼き" loading="lazy" />
+            <h3>この鮭、次はいつ食べたい？</h3>
+            <div role="group" aria-label="食べたい間隔を試す">
+              <button type="button" aria-pressed="false" data-example="近いうちに、また鮭が候補に。">明日でも</button>
+              <button type="button" aria-pressed="true" data-example="来週あたりに、また鮭をおすすめ。">毎週</button>
+              <button type="button" aria-pressed="false" data-example="少し間をあけて、半月後にまた候補に。">月2回</button>
+            </div>
+            <p aria-live="polite">来週あたりに、また鮭をおすすめ。</p>
+            <small>提案の例です。選んだ内容は保存されません。</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="album container" id="month">
+        <div class="week" aria-hidden="true">
+          <img src="../assets/dishes/starter-51.webp" alt="" loading="lazy" />
+          <img src="../assets/dishes/starter-85.webp" alt="" loading="lazy" />
+          <img src="../assets/dishes/starter-97.webp" alt="" loading="lazy" />
+          <img src="../assets/dishes/starter-63.webp" alt="" loading="lazy" />
+          <img src="../assets/dishes/starter-52.webp" alt="" loading="lazy" />
+          <img src="../assets/dishes/starter-71.webp" alt="" loading="lazy" />
+        </div>
+        <div>
+          <h2>ひと月の食卓が、<br />思い出になる。</h2>
+          <p>作った料理がカレンダーに並ぶ「月の食卓」。お気に入りを振り返ったり、ひと月分のレシピを家族にリンクで送ったりできます。</p>
         </div>
       </section>
 
@@ -498,7 +479,7 @@
       <!-- 年内無料と、そのあとの予定 -->
       <section class="trust" id="pricing">
         <div class="container">
-          <p class="kicker center">年内は開発期間</p>
+          <p class="kicker center">ベータ版のご案内</p>
           <h2 class="center">2026年12月31日まで、<span class="marker nobr">ぜんぶ無料。</span></h2>
           <div class="trust-grid">
             <details class="tap-card">
@@ -514,7 +495,7 @@
                 <span class="promise-icon" aria-hidden="true">📦</span>
                 <strong>育てた記録は、ずっと残る</strong>
               </summary>
-              <p class="hand promise-note">年内に始めた分が、そのまま財産に</p>
+              <p class="hand promise-note">開発期間中の記録もそのまま</p>
               <p>開発期間に育てた定番・図鑑・ごはん方針・食事の記録は、期間が終わっても消えません。無料のままでも、見る・もう一度使う・書き出すことができます。</p>
             </details>
           </div>
@@ -525,7 +506,7 @@
               <h3 class="plus-title">リピごち<span class="plus-mark">プラス</span></h3>
               <p class="plus-price"><b>4週 600円</b><small>（税込・予定）</small></p>
             </div>
-            <p class="plus-catch hand">毎晩の「今日なに作ろう？」を、週1回に。</p>
+            <p class="plus-catch hand">次の買い物まで、まとめておまかせ。</p>
             <details class="more-fold plus-fold">
               <summary>正式版のプラン内容を見る</summary>
               <p class="small muted plus-sub">使い切れずに捨てる食材が、週に1つ減れば元がとれます。</p>
@@ -554,7 +535,7 @@
           <h2 class="center">よくある質問</h2>
           <details>
             <summary>いつまで無料で使えますか？</summary>
-            <p>2026年12月31日までは開発期間として、メールアドレスやパスワードの登録なしで、すべての機能を無料でお使いいただけます。そのあとも毎日の「今夜の一品」・通知・家族での共有・記録は無料のままで、まとめて決める機能などを有料の「リピごちプラス」にする予定です。始める前に必ずお知らせし、お申し込みなしに課金することはありません。アプリ内で感想や改善の意見を送ってくださった方には、正式版で使える「リピごちプラス 3か月無料」の招待コードをプレゼントしています。</p>
+            <p><a href="#pricing">全機能を無料で使える期間はこちら</a>。そのあとも毎日の「今夜の一品」・通知・家族での共有・記録は無料のままで、まとめて決める機能などを有料の「リピごちプラス」にする予定です。始める前に必ずお知らせし、お申し込みなしに課金することはありません。アプリ内で感想や改善の意見を送ってくださった方には、正式版で使える「リピごちプラス 3か月無料」の招待コードをプレゼントしています。</p>
           </details>
           <details>
             <summary>YouTubeのレシピ動画は、どうやって取り込みますか？</summary>
@@ -663,8 +644,8 @@
         <div class="container center final-cta-inner">
           <img class="final-yohaku" src="../assets/yohaku/wave.webp" width="72" height="72" alt="余白に住むキャラクター「よはく」" loading="lazy" />
           <p class="hand final-note">「また？」が、「また食べたい！」に。</p>
-          <h2>ふたりの夜ごはん、<br /><span class="marker nobr">今夜からラクにしよう。</span></h2>
-          <p class="final-sub">登録なし・30秒。年内はぜんぶ無料。</p>
+          <h2>今夜の献立から、<br /><span class="marker nobr">はじめてみよう。</span></h2>
+          <p class="final-sub">登録不要・ブラウザですぐに使えます。</p>
           <a class="button button-primary button-large" href="../?start=quick" data-cta="final">無料ではじめる<span aria-hidden="true">›</span></a>
           <p class="small muted final-perk">🎁 ご意見送信で、正式版「リピごちプラス 3か月無料」招待コード進呈中</p>
         </div>
@@ -673,7 +654,7 @@
 
     <!-- スマホ下部の追従CTA（ファーストビューと最終CTAが見えない間だけ表示） -->
     <div class="sticky-cta" aria-hidden="true">
-      <a class="button button-primary" href="../?start=quick" data-cta="sticky" tabindex="-1">無料ではじめる（年内無料・登録不要）<span aria-hidden="true">›</span></a>
+      <a class="button button-primary" href="../?start=quick" data-cta="sticky" tabindex="-1">無料ではじめる（登録不要）<span aria-hidden="true">›</span></a>
     </div>
 
     <footer class="site-footer">
@@ -692,6 +673,6 @@
       </div>
     </footer>
 
-    <script src="waitlist.js?v=20261117-steps" defer></script>
+    <script src="waitlist.js?v=20261220-supper" defer></script>
   </body>
 </html>
