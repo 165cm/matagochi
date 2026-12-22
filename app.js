@@ -13,7 +13,7 @@ const SYNC_POLL_MS = 15_000;
 const SYNC_ROOM_ID_PATTERN = /^[a-f0-9]{64}$/;
 
 const defaultFamily = ["自分"];
-const APP_VERSION = "20261220-ops-alerts";
+const APP_VERSION = "20261222-servings-sync";
 const emptyDraft = { sourceServings: null, servingsManual: false, catalog: null, title: "", videoUrl: "", source: "", author: "", mealType: "dinner", caption: "", note: "", stepTimes: [], stepTimesFrom: undefined };
 const defaultRepeatCycle = "weekly";
 const repeatOptions = [
@@ -627,6 +627,28 @@ const portionText = (n) => `×${Number.isInteger(n * 2) ? n.toFixed(1) : String(
 
 function getServingCount() {
   return normalizeServingCount(state.servingCount);
+}
+// 家族の人数を変える。まだ作っていない今日からの確定した献立にも同じ人数を入れる
+// （買い物の分量も変わる。作った日・過ぎた日は記録なので変えない）。変えた日数を返す。
+function setServingCount(value) {
+  const next = normalizeServingCount(value);
+  let before = null;
+  try { before = typeof dailyShopping === "function" ? dailyShopping() : null; } catch { before = null; }
+  state.servingCount = next;
+  const from = today(), at = nowIso();
+  let changed = 0;
+  for (const [date, slot] of Object.entries(state.mealSlots || {})) {
+    if (slot?.status !== "confirmed" || !slot.recipe || date < from || slot.servings === next) continue;
+    slot.servings = next;
+    slot.updatedAt = at;
+    changed += 1;
+  }
+  touchSettings();
+  if (changed) {
+    if (before && typeof changedShopping === "function") changedShopping(before);
+    showToast(`決めた献立（${changed}日分）も${next}人分にしました。買い物の分量も変わります`);
+  }
+  return changed;
 }
 
 function normalizeRepeatDraft(draft, family) {
@@ -3051,8 +3073,7 @@ function bindEvents() {
   search?.addEventListener("compositionend", applySearch);
 
   document.querySelector("#serving-count")?.addEventListener("change", (event) => {
-    state.servingCount = normalizeServingCount(event.target.value);
-    touchSettings();
+    setServingCount(event.target.value);
     saveState();
     render();
   });
@@ -3369,8 +3390,8 @@ async function handleAction(event) {
 
   if (action === "choose-serving") {
     if (state.view === "register") captureDraft();
-    state.servingCount = Number(event.currentTarget.dataset.count);
-    touchSettings(); saveState(); render(); return;
+    setServingCount(event.currentTarget.dataset.count);
+    saveState(); render(); return;
   }
 
   if (action === "adjust-portion") {
@@ -3384,8 +3405,7 @@ async function handleAction(event) {
   if (action === "adjust-serving") {
     if (state.view === "register") captureDraft();
     const delta = Number.parseInt(event.currentTarget.dataset.delta, 10) || 0;
-    state.servingCount = normalizeServingCount(getServingCount() + delta);
-    touchSettings();
+    setServingCount(getServingCount() + delta);
     saveState();
     render();
     return;
@@ -3393,8 +3413,7 @@ async function handleAction(event) {
 
   if (action === "set-family-serving") {
     if (state.view === "register") captureDraft();
-    state.servingCount = normalizeServingCount(state.family.length);
-    touchSettings();
+    setServingCount(state.family.length);
     saveState();
     render();
     return;
