@@ -640,6 +640,9 @@ function setServingCount(value) {
   for (const [date, slot] of Object.entries(state.mealSlots || {})) {
     if (slot?.status !== "confirmed" || !slot.recipe || date < from || slot.servings === next) continue;
     slot.servings = next;
+    // 買い物を済ませた後でも、買い物の対象に戻す（足りない分・買った量で足りるかの「要確認」を出す。
+    // 以前の「今のレシピ・人数を反映」も枠を作り直して、この印を外していた）。
+    delete slot.bought;
     slot.updatedAt = at;
     changed += 1;
   }
