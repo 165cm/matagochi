@@ -21,6 +21,11 @@
   }
   const namesSig = (r) => (r.ingredients || []).map((i) => (i && i.name) || "").join("\u0001");
   const recipeSig = (r) => [r.title || "", namesSig(r), (r.steps || []).join("\u0001"), (r.planning?.equipment || []).join("\u0001"), r.planning?.minutes || "", (r.planning?.tastes || r.tags || []).join("\u0001"), r.id || "", r.starterId || ""].join("\u0002");
+  // 人数：1〜12人（アプリの設定と同じ範囲）。それ以外は1人分。
+  const servingsOf = (value) => {
+    const n = Number(value);
+    return Number.isInteger(n) && n >= 1 && n <= 12 ? n : 1;
+  };
   const list = (value) =>
     Array.isArray(value)
       ? [
@@ -324,10 +329,8 @@
       version: 1,
       completed: raw.completed === true,
       step: Math.min(15, Math.max(0, Number(raw.step) || 0)),
-      // 5 は「5人以上」。
-      servings: [1, 2, 3, 4, 5].includes(Number(raw.servings))
-        ? Number(raw.servings)
-        : 1,
+      // 初回設定の 5 は「5人以上」。設定の人数（最大12人）もそのまま使う（以前は6人以上が1人分になっていた）。
+      servings: servingsOf(raw.servings),
       days: list(raw.days),
       period: Number(raw.period) === 7 ? 7 : 3,
       restrictions: list(raw.restrictions),
@@ -1132,9 +1135,7 @@
             ...copy(s),
             date,
             mealType: "dinner",
-            servings: [1, 2, 3, 4, 5].includes(Number(s.servings))
-              ? Number(s.servings)
-              : 1,
+            servings: servingsOf(s.servings),
           },
         ]),
     );

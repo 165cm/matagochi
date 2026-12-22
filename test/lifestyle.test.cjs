@@ -1818,3 +1818,42 @@ test("repeat sharing requires consent, omits names and ignores edits", () => {
     handleDailyAction("life-rate",{id:"meal",member:"自分",cycle:"never"});`);
   assert.deepEqual(JSON.parse(run("JSON.stringify(sent)")), [{videoId:"abcdefghijk",kind:"repeatSoon"}]);
 });
+test("changing the family size after confirming updates today's and later confirmed dinners (not cooked or past ones)", () => {
+  const run = app();
+  run(
+    'confirmDaily({date:today()},Lifestyle.curated[0]);confirmDaily({date:addDays(today(),1)},Lifestyle.curated[0]);confirmDaily({date:addDays(today(),2)},Lifestyle.curated[0]);' +
+    'state.mealSlots[addDays(today(),2)].status="cooked";state.mealSlots[addDays(today(),-1)]={...clone(state.mealSlots[today()]),date:addDays(today(),-1),servings:1};state.servingCount=1;' +
+    'for(const d of [0,1,2]) state.mealSlots[addDays(today(),d)].servings=1',
+  );
+  const before = run('dailyShopping().find(i=>i.name==="ごはん").amount');
+  assert.equal(run("setServingCount(3)"), 2);
+  assert.equal(run("state.mealSlots[today()].servings"), 3);
+  assert.equal(run("state.mealSlots[addDays(today(),1)].servings"), 3);
+  assert.equal(run("state.mealSlots[addDays(today(),2)].servings"), 1);
+  assert.equal(run("state.mealSlots[addDays(today(),-1)].servings"), 1);
+  assert.notEqual(run('dailyShopping().find(i=>i.name==="ごはん").amount'), before);
+  assert.equal(run("slotHasUpdates(state.mealSlots[today()])"), false);
+  assert.equal(run("setServingCount(3)"), 0);
+});
+test("families of 6 or more keep their size in the plan (settings allow up to 12)", () => {
+  assert.equal(L.profile({ servings: 6 }).servings, 6);
+  assert.equal(L.profile({ servings: 12 }).servings, 12);
+  assert.equal(L.profile({ servings: 13 }).servings, 1);
+  const run = app();
+  run("confirmDaily({date:today()},Lifestyle.curated[0]);setServingCount(7)");
+  assert.equal(run("dailyProfile().servings"), 7);
+  assert.equal(run("normalizeState(JSON.parse(JSON.stringify(state))).mealSlots[today()].servings"), 7);
+});
+test("review fix #296: changing the family size after shopping puts the dish back on the shopping list for a recheck", () => {
+  const run = app();
+  run(
+    'confirmDaily({date:today()},Lifestyle.curated[0]);state.servingCount=1;state.mealSlots[today()].servings=1;' +
+    'const item=dailyShopping().find(i=>i.name==="ごはん");state.shoppingMarks[item.id]={status:"purchased",signature:item.signature,updatedAt:nowIso()};' +
+    'state.mealSlots[today()].bought=nowIso();state.lastShoppedAt=nowIso()',
+  );
+  run("setServingCount(3)");
+  assert.equal(run("state.mealSlots[today()].bought"), undefined);
+  assert.equal(run("!!tripSlots()[today()]"), true);
+  const rice = run('JSON.stringify(dailyShopping().find(i=>i.name==="ごはん"))');
+  assert.ok(rice && JSON.parse(rice).recheck === true);
+});

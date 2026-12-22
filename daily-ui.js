@@ -3304,7 +3304,7 @@ function handleDailyAction(action, data) {
       pantry: p.pantry,
       updatedAt: nowIso(),
     };
-    state.servingCount = p.servings;
+    setServingCount(p.servings);
     state.planLength = p.period;
     state.onboardingDraft = null;
     state.onboarded = true;
