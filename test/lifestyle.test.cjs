@@ -1857,3 +1857,63 @@ test("review fix #296: changing the family size after shopping puts the dish bac
   const rice = run('JSON.stringify(dailyShopping().find(i=>i.name==="ごはん"))');
   assert.ok(rice && JSON.parse(rice).recheck === true);
 });
+test("step text amounts follow the serving count and portion; times, cuts and per-person counts stay as written", () => {
+  const run = app();
+  const html = (st, n, src = 2) => run(`CookMode.stepHtml(${JSON.stringify(st)},"1",{amount:(a)=>scaleAmountForServings(a,${n},${src},"",1),from:"動画"})`);
+  const four = html("しょうゆ大さじ2、水200mlと卵2個を加えて3分煮る。玉ねぎ1個を4等分、2cm幅。豚肉2〜3枚。1人2個ずつ", 4);
+  assert.ok(four.includes('<b class="step-amt">大さじ4</b><small class="step-amt-orig">（動画は大さじ2）</small>'));
+  assert.ok(four.includes('<b class="step-amt">400ml</b>'));
+  assert.ok(four.includes('<b class="step-amt">4個</b>'));
+  assert.ok(four.includes('<b class="step-amt">2個</b>'));
+  assert.ok(four.includes('<b class="step-amt">4〜6枚</b>'));
+  assert.ok(four.includes("4等分") && four.includes("2cm幅") && four.includes("1人2個ずつ"));
+  assert.ok(four.includes('data-cook-timer="180"'));
+  const same = html("しょうゆ大さじ2を加える", 2);
+  assert.ok(!same.includes("step-amt"));
+  // 元の人数が分からず目安も出ない時は、食べる量の倍率だけ（×1なら変えない）
+  assert.ok(!run(`CookMode.stepHtml("水200ml","1",{amount:(a)=>scaleAmountForServings(a,4,null,"",1)})`).includes("step-amt"));
+  assert.ok(run(`CookMode.stepHtml("水200ml","1",{amount:(a)=>scaleAmountForServings(a,4,null,"",1.5)})`).includes('<b class="step-amt">300ml</b>'));
+});
+test("the cooking screen shows step amounts for the family size", () => {
+  const run = app();
+  run('state.servingCount=4;const r={...clone(Lifestyle.curated[0]),id:"step-amt",sourceServings:2,steps:["しょうゆ大さじ2を回し入れる"],guide:undefined};state.recipes.push(r)');
+  const out = run('cookSections(state.recipes.find(x=>x.id==="step-amt"),4).steps');
+  assert.ok(out.includes('<b class="step-amt">大さじ4</b>'));
+});
+test("review fix #297: 「1枚ずつ」「大さじ1ずつ」stay as written; eggs in step text round like the ingredient list", () => {
+  const run = app();
+  const html = (st, n, src, f = 1) => run(`CookMode.stepHtml(${JSON.stringify(st)},"1",{amount:(a,name)=>scaleAmountForServings(a,${n},${src},name,${f}),from:"動画"})`);
+  const t = html("皮を1枚ずつ汁で湿らせ、油を大さじ1ずつ足す。1〜2枚ずつのせる。しょうゆ大さじ2と砂糖", 4, 2);
+  assert.ok(t.includes("1枚ずつ") && t.includes("大さじ1ずつ") && t.includes("1〜2枚ずつ"));
+  assert.ok(t.includes('<b class="step-amt">大さじ4</b>'));
+  const egg = html("卵2個を溶く", 3, 2);
+  assert.ok(egg.includes('<b class="step-amt">3個</b>'));
+  assert.equal(run('scaleIngredient({sourceServings:2},{name:"卵",amount:"2個"},3)'), "3個");
+  const egg2 = html("卵2個を溶く", 2, 2, 1.25);
+  assert.equal((egg2.match(/step-amt">([^<]*)</) || [])[1], run('scaleAmountForServings("2個",2,2,"卵",1.25)'));
+});
+test("review fix #297: the egg rounding applies only to the egg, not to the next ingredient in the same sentence", () => {
+  const run = app();
+  const t = run(`CookMode.stepHtml("卵2個と玉ねぎ1個を混ぜる","1",{amount:(a,name)=>scaleAmountForServings(a,1,2,name,1),from:"動画"})`);
+  assert.ok(t.includes('<b class="step-amt">1個</b><small class="step-amt-orig">（動画は2個）</small>'));
+  assert.ok(t.includes(`<b class="step-amt">${run('scaleIngredient({sourceServings:2},{name:"玉ねぎ",amount:"1個"},1)')}</b>`));
+  assert.ok(t.includes('<b class="step-amt">1/2個</b>'));
+});
+test("review fix #297: per-person amounts (1人あたり2個・1人分大さじ1・ひとり1枚) stay as written", () => {
+  const run = app();
+  const t = run(`CookMode.stepHtml("1人あたり2個を盛り付ける。1人分大さじ1のタレ、ひとり1枚をのせる。2人分の具に、しょうゆ大さじ2","1",{amount:(a,name)=>scaleAmountForServings(a,4,2,name,1),from:"動画"})`);
+  assert.ok(t.includes("1人あたり2個") && t.includes("1人分大さじ1") && t.includes("ひとり1枚"));
+  assert.ok(t.includes('<b class="step-amt">大さじ4</b>'));
+  assert.equal((t.match(/step-amt"/g) || []).length, 1);
+});
+test("review fix #297: 「2分の1」is scaled as one fraction; 「6枚切り」is a bread size, not an amount", () => {
+  const run = app();
+  const html = (st) => run(`CookMode.stepHtml(${JSON.stringify(st)},"1",{amount:(a,name)=>scaleAmountForServings(a,4,2,name,1),from:"動画"})`);
+  const f = html("玉ねぎ2分の1個、しょうゆ大さじ2分の1を混ぜ、2分煮る");
+  assert.ok(f.includes('<b class="step-amt">1個</b><small class="step-amt-orig">（動画は2分の1個）</small>'));
+  assert.ok(f.includes('<b class="step-amt">大さじ1</b><small class="step-amt-orig">（動画は大さじ2分の1）</small>'));
+  assert.ok(f.includes('data-cook-timer="120"'));
+  const b = html("食パン（6枚切り）2枚を焼く。8枚切1枚。鮭2切れ");
+  assert.ok(b.includes("6枚切り") && b.includes("8枚切"));
+  assert.ok(b.includes('<b class="step-amt">4枚</b>') && b.includes('<b class="step-amt">2枚</b>') && b.includes('<b class="step-amt">4切れ</b>'));
+});

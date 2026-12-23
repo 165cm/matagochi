@@ -5361,3 +5361,6 @@ body.has-sheet { overflow: hidden; }
 .extra-pick-bar .text-button { flex: none; min-height: 36px; }
 .place-day.place-extra { margin-top: 10px; border-style: dashed; background: #fffaf3; }
 .place-extra-note { margin: 10px 0 0; }
+/* 手順の文の中で、人数・食べる量に合わせて変えた分量（APP_MAP §80-3） */
+.step-amt { font-weight: 700; color: var(--ink); background: #fff3dc; border-radius: 4px; padding: 0 2px; }
+.step-amt-orig { font-size: 0.8em; color: var(--muted); }

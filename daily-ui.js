@@ -2322,6 +2322,10 @@ function cookSections(recipe, servings, ings = recipe.ingredients || []) {
     return x?.lowSaltFrom != null ? `🧂${a}（${recipe.videoUrl ? "動画" : "元"}は${scaleIngredient(recipe, { ...x, amount: x.lowSaltFrom }, servings)}）` : a;
   };
   const steps = recipe.steps || [];
+  // 手順の文の中の分量も、材料と同じ倍率に（「しょうゆ大さじ2」→「大さじ3（動画は大さじ2）」。APP_MAP §80-3）。
+  const stepAmount = (a, name = "") => scaleAmountForServings(a, servings, recipeServingsBase(recipe).n, name, portionOf(recipe));
+  const amountFrom = recipe.videoUrl ? "動画" : "元";
+  const stepOpt = { amount: stepAmount, from: amountFrom };
   // 覚えやすく書き直した手順があれば、それを表に（元の手順は各手順の下の「動画では」に。▶ はまとめた最初の元の手順の時刻。APP_MAP §49）。
   const guide = recipeGuide(recipe);
   const shown = guide ? guide.map((g) => g.text) : steps;
@@ -2353,6 +2357,8 @@ function cookSections(recipe, servings, ings = recipe.ingredients || []) {
     shorts: /youtube\.com\/shorts\//i.test(recipe.videoUrl || ""),
     ingredients: ings,
     amountOf,
+    stepAmount,
+    amountFrom,
     photoHtml: dishTile(recipe, "cm-photo"),
     staple: Lifestyle.traits(recipe).staple,
     side: slot?.side,
@@ -2361,13 +2367,13 @@ function cookSections(recipe, servings, ings = recipe.ingredients || []) {
   const timed = shown.some((st) => CookMode.timesIn(st).length);
   const fixing = typeof timeFix !== "undefined" && timeFix?.key === timecodeKey(recipe);
   // 最初の「下ごしらえ：」などの要点は太字に（覚える手がかり）。
-  const guideKeyHtml = (text, gi) => { const m = String(text).match(/^([^：:。、]{1,10})[：:]\s*(.+)$/s); return m ? `<b class="guide-key">${escapeHtml(m[1])}</b>${CookMode.stepHtml(m[2], `${gi + 1}. ${m[1]}`)}` : CookMode.stepHtml(text, `${gi + 1}. ${String(text).slice(0, 12)}`); };
+  const guideKeyHtml = (text, gi) => { const m = String(text).match(/^([^：:。、]{1,10})[：:]\s*(.+)$/s); return m ? `<b class="guide-key">${escapeHtml(m[1])}</b>${CookMode.stepHtml(m[2], `${gi + 1}. ${m[1]}`, stepOpt)}` : CookMode.stepHtml(text, `${gi + 1}. ${String(text).slice(0, 12)}`, stepOpt); };
   const curTimes = recipeStepTimes(recipe);
   const guideList = () => `<ol class="cooking-steps cook-list has-guide" data-steps-of="${escapeAttr(recipe.id)}">${guide.map((g, gi) => { const slotIdx = guideSlotOf(g, curTimes); return `<li><div class="cs-text"><span class="step-time-slot" data-guide-slot="${slotIdx}">${stepTimeButton(recipe, slotIdx)}</span>${guideKeyHtml(g.text, gi)}</div>${CookMode.usesHtml(g.text, ings, amountOf)}<details class="guide-src"${fixing ? " open" : ""}><summary>動画では：手順${g.from.map((j) => j + 1).join("・")}</summary><ol class="guide-orig">${g.from.map((j) => `<li value="${j + 1}">${stepTimeSlot(recipe, j)}${escapeHtml(steps[j])}</li>`).join("")}</ol></details></li>`; }).join("")}</ol>`;
   return {
     ingredients: ings.length ? CookMode.ingredientsHtml(ings, amountOf, "", { date: cookingDate, recipeId: recipe.id }) : '<p class="muted small">材料が登録されていません。</p>',
-    steps: `<div class="cooking-steps-head"><h3>作り方 <small class="muted">${guide ? `<span class="guide-badge">✍ 覚えやすい手順${tip("動画の手順をAIが覚えやすくまとめました。数字（時間・温度・分量）は動画のまま。各手順の下の「動画では」で元の手順を見られます")}</span>${timed ? "・" : ""}` : ""}${timed ? "⏰でタイマー" : ""}${timecodeHintHtml(recipe, timed || guide ? "・" : "")}</small></h3>${steps.length ? '<div class="cook-mode-cta"><button type="button" class="primary-button cook-mode-open" data-cook-mode="open">🍳 料理モード</button><small>✋ 手をかざして進める</small></div>' : ""}</div>
-      ${steps.length ? `${guide ? guideList() : `<ol class="cooking-steps cook-list" data-steps-of="${escapeAttr(recipe.id)}">${steps.map((st, index) => `<li><div class="cs-text">${stepTimeSlot(recipe, index)}${CookMode.stepHtml(st, `${index + 1}. ${String(st).slice(0, 12)}`)}</div>${CookMode.usesHtml(st, ings, amountOf)}</li>`).join("")}</ol>`}${timeFixBar(recipe)}`
+    steps: `<div class="cooking-steps-head"><h3>作り方 <small class="muted">${guide ? `<span class="guide-badge">✍ 覚えやすい手順${tip("動画の手順をAIが覚えやすくまとめました。時間・温度は動画のまま、分量は人数・食べる量に合わせています。各手順の下の「動画では」で元の手順を見られます")}</span>${timed ? "・" : ""}` : ""}${timed ? "⏰でタイマー" : ""}${timecodeHintHtml(recipe, timed || guide ? "・" : "")}</small></h3>${steps.length ? '<div class="cook-mode-cta"><button type="button" class="primary-button cook-mode-open" data-cook-mode="open">🍳 料理モード</button><small>✋ 手をかざして進める</small></div>' : ""}</div>
+      ${steps.length ? `${guide ? guideList() : `<ol class="cooking-steps cook-list" data-steps-of="${escapeAttr(recipe.id)}">${steps.map((st, index) => `<li><div class="cs-text">${stepTimeSlot(recipe, index)}${CookMode.stepHtml(st, `${index + 1}. ${String(st).slice(0, 12)}`, stepOpt)}</div>${CookMode.usesHtml(st, ings, amountOf)}</li>`).join("")}</ol>`}${timeFixBar(recipe)}`
         : '<p class="muted small">作り方がまだありません。動画から読み取ると、🍳 料理モードが使えます。</p>'}`,
   };
 }

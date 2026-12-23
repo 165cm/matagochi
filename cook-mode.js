@@ -20,14 +20,44 @@ const CookMode = (() => {
   }
   // 手順の文（エスケープ済みにして返す）。時間の所をタイマーのボタンにする。
   // thumb：料理モードでは「⏰3分👍」（👍 の合図でも始められる）。
-  function stepHtml(step, label = "", { thumb = false } = {}) {
-    const text = escapeHtml(String(step || "").normalize("NFKC"));
+  // amount：分量を人数・食べる量に合わせる関数（「大さじ2」→「大さじ3」）。from：元の分量の呼び方（「動画」「元」）。
+  function stepHtml(step, label = "", { thumb = false, amount = null, from = "動画" } = {}) {
+    let text = escapeHtml(String(step || "").normalize("NFKC"));
     const num = (String(label).match(/^(\d+)/) || [])[1] || "";
+    if (typeof amount === "function") text = scaleStepAmounts(text, amount, from);
     return text.replace(TIME, (m, a, _b, unit, half, sec, offset) => {
       const s = seconds(a, unit, half, sec);
       if (!s || s > MAX) return m;
       return `<button type="button" class="cook-timer-chip" data-cook-timer="${s}" data-label="${escapeAttr(`${num ? `${num} ` : ""}${timerName(text, offset, m.length)}`)}" aria-label="${escapeAttr(`${m}のタイマーを始める`)}">⏰${m}${thumb ? '<i class="g" data-g="Thumb_Up" aria-hidden="true">👍</i>' : ""}</button>`;
     });
+  }
+  // 手順の文の中の分量（「しょうゆ大さじ2」「水200ml」「卵2個」「2〜3本」）を、材料と同じ倍率にする（APP_MAP §80-3）。
+  // 時間・温度・長さ（3分・180度・2cm）、「4等分」「2個に切る」「1人2個」は変えない（量ではない）。
+  // 「2分の1」は分数（1/2）として一まとまりで（Codex review #297）。
+  const NUM = "\\d+分の\\d+|\\d+と\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:\\.\\d+)?";
+  // 「1枚ずつ」「大さじ1ずつ」は一度に扱う数（作業の単位）、食パンの「6枚切り」は規格なので変えない（Codex review #297）。
+  const SPOON = new RegExp(`(大さじ|小さじ|カップ)\\s*(${NUM})(?:\\s*[〜~ー\\-]\\s*(${NUM}))?(?![\\d./〜~ー\\-]|と\\d|\\s*杯?\\s*ずつ)`, "g");
+  const COUNT = new RegExp(`(?<![\\d./人])(${NUM})(?:\\s*[〜~ー\\-]\\s*(${NUM}))?\\s*(kg|g|ml|mL|cc|カップ|個|本|枚|切れ|丁|袋|パック|かけ|片|束|株|房|尾|合)(?!ね|葱|栗|に切|に分|\\s*ずつ|等分|cm|mm|切(?!れ))`, "g");
+  function scaleStepAmounts(text, amount, from) {
+    const same = (a, b) => String(a).replace(/\s+/g, "").replace(/[~ー\-]/g, "〜") === String(b).replace(/\s+/g, "").replace(/[~ー\-]/g, "〜");
+    const show = (orig, scaled) => (scaled && !same(scaled, orig) ? `<b class="step-amt">${escapeHtml(scaled)}</b><small class="step-amt-orig">（${escapeHtml(from)}は${orig}）</small>` : orig);
+    // 範囲（2〜3本）は、両はしを同じ倍率に。単位を付けて量りやすい数にそろえてから、単位を外す。
+    const frac = (x) => String(x).replace(/^(\d+)分の(\d+)$/, "$2/$1");
+    const range = (a, b, unit, prefix = "", name = "") => {
+      a = frac(a); b = frac(b);
+      const strip = (x) => String(x).replace(prefix, "").replace(unit, "");
+      return `${prefix}${strip(amount(`${prefix}${a}${unit}`, name))}〜${strip(amount(`${prefix}${b}${unit}`, name))}${unit}`;
+    };
+    // 分量のすぐ前の言葉（「卵2個」の「卵」）。材料の一覧と同じ丸め（卵は1個きざみ）にするため（Codex review #297）。
+    // 前の材料の分量や「と」「や」で区切り、すぐ前の1語だけにする（「卵2個と玉ねぎ1個」の玉ねぎに卵の丸めを使わない）。
+    const nameBefore = (str, offset) => str.slice(Math.max(0, offset - 12), offset).split(/[、。,.\s>・とやをにでへ\d)）]/).pop();
+    // 先に「大さじ・小さじ・カップ＋数」、残りの「数＋単位」はその後（変えた所の数は二度かけない）。
+    const done = /(<b class="step-amt">.*?<\/small>)/;
+    const outside = (t, re, fn) => t.split(done).map((x, i) => (i % 2 ? x : x.replace(re, fn))).join("");
+    // 「1人あたり2個」「1人分大さじ1」「ひとり1枚」は1人の量なので、人数では変えない（Codex review #297）。
+    const perPerson = (str, offset) => /(?:(?:\d+|一)\s*(?:人|名)|ひとり|1人)\s*(?:あたり|当たり|につき|分|前)?\s*(?:の|に|は)?\s*$/.test(str.slice(Math.max(0, offset - 10), offset));
+    const t = outside(text, SPOON, (m, prefix, a, b, offset, str) => { if (perPerson(str, offset)) return m; const name = nameBefore(str, offset); return show(m, b ? range(a, b, "", prefix, name) : amount(`${prefix}${frac(a)}`, name)); });
+    return outside(t, COUNT, (m, a, b, unit, offset, str) => { if (perPerson(str, offset)) return m; const name = nameBefore(str, offset); return show(m, b ? range(a, b, unit, "", name) : amount(`${frac(a)}${unit}`, name)); });
   }
   // タイマーの短い名前：時間のすぐあとの動き（「3分炒める」→「炒める」）。なければ前の言葉。
   function timerName(text, offset, len) {
@@ -503,7 +533,7 @@ const CookMode = (() => {
     const curSeg = segment(at);
     const isStart = timeTarget === "start" || curSeg?.end == null;
     const timeBar = hasVideo() ? `<div class="cm-time-bar" role="group" aria-label="動画のループ位置の微調整"><div class="cm-time-chips"><span class="cm-time-loop-icon" aria-hidden="true">🔁</span><button type="button" class="cm-time-chip ${isStart ? "is-active" : ""}" data-cook-mode="target-start" aria-pressed="${isStart ? "true" : "false"}" aria-label="開始位置：${curSeg ? fmt(curSeg.start) : "未設定"}（タップして微調整）">${curSeg ? fmt(curSeg.start) : "未設定"}</button><span class="cm-time-sep" aria-hidden="true">〜</span>${curSeg && curSeg.end != null ? `<button type="button" class="cm-time-chip ${!isStart ? "is-active" : ""}" data-cook-mode="target-end" aria-pressed="${!isStart ? "true" : "false"}" aria-label="終了位置：${fmt(curSeg.end)}（タップして微調整）">${fmt(curSeg.end)}</button>` : `<span class="cm-time-end-static">最後</span>`}</div><div class="cm-time-btns"><button type="button" class="cm-time-btn" data-cook-mode="time-minus" aria-label="${isStart ? "開始を5秒前にする" : "終了を5秒前にする"}">⏪ -5秒</button><button type="button" class="cm-time-btn cm-time-here" data-cook-mode="time-here" aria-label="${isStart ? "いま再生している位置を開始にする" : "いま再生している位置を終了にする"}">📍ここ</button><button type="button" class="cm-time-btn" data-cook-mode="time-plus" aria-label="${isStart ? "開始を5秒後にする" : "終了を5秒後にする"}">+5秒 ⏩</button></div></div>` : "";
-    el.querySelector(".cm-body").innerHTML = `${riceAlert}${timeBar}<p class="cm-step">${stepHtml(steps[at], `${at + 1}. ${String(steps[at]).slice(0, 12)}`, { thumb: true })}</p>
+    el.querySelector(".cm-body").innerHTML = `${riceAlert}${timeBar}<p class="cm-step">${stepHtml(steps[at], `${at + 1}. ${String(steps[at]).slice(0, 12)}`, { thumb: true, amount: recipe.stepAmount, from: recipe.amountFrom })}</p>
       ${showAll ? `<div class="cm-uses is-all"><p class="cm-uses-head">📋 材料ぜんぶ <button type="button" class="link-inline" data-cook-mode="uses">この手順だけ</button></p>${ingredientsHtml(recipe.ingredients, amount, "cm-list", recipe.markScope)}</div>`
         : `<div class="cm-uses">${usesList ? `<p class="cm-uses-head">🥄 この手順で使う <button type="button" class="link-inline" data-cook-mode="all">ぜんぶ</button></p><ul class="cm-list">${usesList}</ul>` : `<p class="cm-uses-head">🥄 <button type="button" class="link-inline" data-cook-mode="all">材料をぜんぶ見る</button></p>`}</div>`}`;
     el.querySelector('[data-cook-mode="prev"]').disabled = at === 0;
@@ -949,6 +979,6 @@ const CookMode = (() => {
     else if (ev.key === "Escape") closeMode();
   });
 
-  return { stepHtml, timesIn, sync, supported, start, groupsOf, stepUses, ingredientsHtml, markFor, usesHtml, setRecipe, segment, refineTimes, nudgeTime, setTimeTarget: (t) => { setTarget(t); }, parseVoice, _timers: () => timers, _clearTimers: () => { timers = []; clearInterval(ticker); ticker = null; }, _mode: () => ({ at, loop, showAll, timeTarget }), _hand: () => hand, _voice: () => voice, _see: seeGesture, _hear: hearVoice, _beep: beep, openMode, closeMode };
+  return { stepHtml, scaleStepAmounts, timesIn, sync, supported, start, groupsOf, stepUses, ingredientsHtml, markFor, usesHtml, setRecipe, segment, refineTimes, nudgeTime, setTimeTarget: (t) => { setTarget(t); }, parseVoice, _timers: () => timers, _clearTimers: () => { timers = []; clearInterval(ticker); ticker = null; }, _mode: () => ({ at, loop, showAll, timeTarget }), _hand: () => hand, _voice: () => voice, _see: seeGesture, _hear: hearVoice, _beep: beep, openMode, closeMode };
 })();
 if (typeof module !== "undefined") module.exports = CookMode;
