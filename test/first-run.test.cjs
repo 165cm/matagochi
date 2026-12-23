@@ -384,3 +384,43 @@ test("the invite shows in the after-deciding summary on the first decision, even
   run(`const b = currentBlocks()[1]; if (b) handleDailyAction("life-confirm", { block: b.key })`);
   assert.ok(!run("renderPlanDone()").includes("life-share-open"), "not on later decisions");
 });
+
+// 📤 送られてきたレシピから始める（2026-12-24 のユーザーの判断。APP_MAP §87）
+const visit = (run) => run(`fetchWithTimeout=async()=>({ok:true,status:200,json:async()=>({title:"届いた料理"})}); linkedRecipe={...clone(Lifestyle.curated.find((r)=>r.mealType==="dinner"&&Lifestyle.fit(r,Lifestyle.profile({servings:2}),today()).ok)),id:"youtube-abcdefghij1",starterId:undefined,title:"届いた料理",author:"作り手",videoUrl:"https://www.youtube.com/watch?v=abcdefghij1"}; recipeDetailId=linkedRecipe.id; state.view="recipe"; globalThis.location={pathname:"/",origin:"https://example.com",search:"",hash:""}`);
+test("届いたレシピの画面は、はじめるボタンだけ。使っている人向けの操作は出さない", () => {
+  const run = app();
+  visit(run);
+  const html = run("renderRecipeDetail()");
+  assert.match(html, /life-shared-start/);
+  assert.match(html, /life-share-recipe/);
+  assert.doesNotMatch(html, /life-place-open|life-save-starter|life-obj-open|detail-more|life-recipe-back/);
+  run("state.onboarded=true");
+  const mine = run("renderRecipeDetail()");
+  assert.doesNotMatch(mine, /life-shared-start/);
+  assert.match(mine, /life-place-open/);
+});
+test("届いたレシピから始めると、その料理が保存され、最初の献立に入る。数えるのは1回だけ", () => {
+  const run = app();
+  visit(run);
+  run('handleDailyAction("life-shared-start",{})');
+  assert.equal(run('state.recipes.filter((r)=>r.title==="届いた料理").length'), 1, "saved before the questions");
+  assert.equal(run("profileEditing"), true);
+  run('for (let i = 0; i < 9 && !state.onboarded; i++) handleDailyAction("life-quick-next",{}); if (!state.onboarded) handleDailyAction("life-finish",{})');
+  assert.equal(run("state.onboarded"), true);
+  assert.ok(run('Object.values(state.planOverrides).includes(state.recipes.find((r)=>r.title==="届いた料理").id)'), "in the first plan");
+  assert.equal(run('state.experienceEvents.filter((e)=>e.name==="shared_joined").length'), 1);
+  assert.equal(run("state.sharedStart"), undefined);
+});
+test("届いた料理は、時間が長い・分からないだけなら最初の献立に入れ、食べられない物があれば保存だけ", () => {
+  const start = (change, restrictions) => {
+    const run = app();
+    visit(run);
+    run(`${change}; globalThis.toasts=[]; showToast=(t)=>toasts.push(t); handleDailyAction("life-shared-start",{}); profileDraft().restrictions=${JSON.stringify(restrictions)}; for (let i = 0; i < 9 && !state.onboarded; i++) handleDailyAction("life-quick-next",{}); if (!state.onboarded) handleDailyAction("life-finish",{})`);
+    return { run, planned: run('Object.values(state.mealSlots).some((s)=>s.recipe?.title==="届いた料理") || Object.values(state.planOverrides).includes(state.recipes.find((r)=>r.title==="届いた料理").id)') };
+  };
+  assert.ok(start('linkedRecipe.planning={...linkedRecipe.planning,minutes:90}', []).planned);
+  assert.ok(start('linkedRecipe.planning={...linkedRecipe.planning,minutes:null}', []).planned);
+  const no = start('linkedRecipe.planning={...linkedRecipe.planning,minutes:90}; linkedRecipe.ingredients=[{name:"卵",amount:"2個"}]', ["卵"]);
+  assert.equal(no.planned, false);
+  assert.ok(no.run('toasts.some((t)=>t.includes("献立には入れていません"))'));
+});

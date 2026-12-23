@@ -3135,6 +3135,13 @@ function handleDailyAction(action, data) {
     state.draft.planning={...Lifestyle.suggestPlanning({ingredients:state.extractedIngredients,steps:state.extractedSteps}),minutes:previous?.minutes || null};
   }
   if (action === "life-detailed") profileDraft().detailedSetup = true;
+  // 送られてきたレシピから始める：先に保存し（途中でやめても残る）、初回設定が終わったら最初の献立に入れる（APP_MAP §87）。
+  if (action === "life-shared-start" && isSharedVisit()) {
+    state.sharedStart = saveOwnRecipe(linkedRecipe).id;
+    linkedRecipe = null;
+    globalThis.history?.replaceState?.(null, "", location.pathname);
+    action = "life-quick";
+  }
   if (action === "life-quick") {profileDraft().quickSetupIndex=0;profileDraft().period=3;profileEditing=true;}
   if (action === "life-quick-next") {
     // The rhythm step starts on the recommended weekday rhythm if nothing was picked.
@@ -3296,7 +3303,10 @@ function handleDailyAction(action, data) {
     const firstRun = !state.onboarded && profileDraft().quickSetupIndex !== null;
     // 初めての初回設定：選んだ「今夜から／明日から」で最初の回を作り直す（2026-10-28）。
     if (firstRun && rhythmOn() && !Object.values(state.mealSlots || {}).some((x) => x.date >= today() && ["confirmed", "cooked"].includes(x.status))) startRhythm(new Date(), { tonight: startTonight(profileDraft()) });
-    const chosen = [...finishFunnelPicks(), ...(funnelDemo.result ? [funnelDemo.result] : [])];
+    const shared = !state.onboarded && state.recipes.find((r) => r.id === state.sharedStart);
+    delete state.sharedStart;
+    if (shared) trackDaily("shared_joined");
+    const chosen = [...(shared ? [shared] : []), ...finishFunnelPicks(), ...(funnelDemo.result ? [funnelDemo.result] : [])];
     trackDaily("profile_completed");
     const p = Lifestyle.profile(profileDraft());
     p.completed = p.quickSetupIndex === null || p.completed;
@@ -3323,6 +3333,13 @@ function handleDailyAction(action, data) {
     for (const recipe of chosen) {
       const day = open.find((d) => !state.planOverrides[d.date] && Lifestyle.fit(recipe, prof, d.date).ok);
       if (day) state.planOverrides[day.date] = recipe.id;
+      else if (recipe === shared) {
+        // 「この料理から」と本人が選んだので、時間・難しさが条件とずれる、または分からないだけなら入れる。食べられない物・器具・避けたい作業は守る。
+        const eased = { ...prof, weekdayMinutes: null, weekendMinutes: null, skill: "any" };
+        const first = recipe.mealType === "dinner" && open.find((d) => { const f = Lifestyle.fit(recipe, eased, d.date); return f.ok || f.needsReview; });
+        if (first) confirmDaily({ date: first.date }, recipe);
+        else showToast(`「${recipe.title}」はレシピに保存してあります（食べられない物や器具などの条件で、献立には入れていません）`);
+      }
     }
     state.trialFrom = state.trialFrom || today();
     // 方針を保存した人は、最初の具体的な料理と、その理由から（わが家のごはん方針の提案の画面）。
@@ -3567,6 +3584,7 @@ function handleDailyAction(action, data) {
     state.view = "cooking";
   }
   if (action === "life-analyze") { analyzeCookingRecipe(data.date); return true; }
+  if (action === "life-share-recipe") { shareRecipe(data.recipe); return true; }
   if (action === "life-share-cooked") { shareCooked(data.id); return true; }
   if (action === "life-video-at") { if (playVideoAt(Number(data.seconds) || 0)) return true; videoStartAt = { key: data.recipe, seconds: Number(data.seconds) || 0 }; }
   if (action === "life-video-close") { closeVideoDock(); return true; }
@@ -4874,6 +4892,36 @@ function setRecipeServings(id, n, { date = "", by = "manual" } = {}) {
   }
   return changed;
 }
+// ⋯ の中の1行。どの行も「線のアイコン＋短い言葉」で左にそろえる（docs/UI_RULES.md）。
+const MENU_ICONS = {
+  play: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="m10.5 9 4.5 3-4.5 3z"/>',
+  send: '<path d="M12 15V4M8 7.5 12 3.5l4 4"/><path d="M5 12v5.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V12"/>',
+  record: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/>',
+  folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  leave: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/>',
+  more: '<path d="m7 10 5 5 5-5"/>',
+  edit: '<path d="M4.5 19.5 5.5 15 16 4.5l3.5 3.5L9 18.5z"/><path d="m13.5 7 3.5 3.5"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.3 10.5v5.5M13.7 10.5v5.5"/>',
+};
+const menuIcon = (name) => (MENU_ICONS[name] ? `<svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true">${MENU_ICONS[name]}</svg>` : '<span class="menu-icon"></span>');
+function menuRow(icon, label, attrs, { href = "", note = "", danger = false } = {}) {
+  const inner = `${menuIcon(icon)}<span class="menu-text">${escapeHtml(label)}${note ? `<small>${escapeHtml(note)}</small>` : ""}</span>`;
+  const cls = `menu-row${danger ? " is-danger" : ""}`;
+  return href ? `<a class="${cls}" href="${escapeAttr(href)}" target="_blank" rel="noreferrer">${inner}</a>` : `<button type="button" class="${cls}" ${attrs}>${inner}</button>`;
+}
+// 画面の下のほうで開いた時に、中身が下のタブに隠れないようにする。
+globalThis.document?.addEventListener?.("toggle", (event) => {
+  if (event.target?.open && event.target.matches?.(".plan-more")) event.target.querySelector(".plan-more-menu")?.scrollIntoView?.({ block: "nearest" });
+}, true);
+// まとまりごとに線で区切る。中身がなければ ⋯ も出さない。
+function moreMenu(title, cls, groups) {
+  const html = groups.filter(Boolean).map((g) => `<div class="menu-group">${g}</div>`).join("");
+  return html ? `<details class="plan-more ${cls}"><summary aria-label="${escapeAttr(title)}のメニュー">⋯</summary><div class="plan-more-menu">${html}</div></details>` : "";
+}
+const isSharedVisit = () => !state.onboarded && state.view === "recipe" && !!linkedRecipe && recipeDetailId === linkedRecipe.id;
+function renderVisitBar(r) {
+  return `<aside class="visit-bar" aria-label="リピごちをはじめる"><p><b>リピごち</b>は、料理動画から<b>献立</b>が決まるアプリです</p><button type="button" class="primary-button" data-action="life-shared-start" data-recipe="${escapeAttr(r.id)}">この料理から献立をはじめる</button><small>約1分・無料・登録なし。この料理は保存しておきます</small></aside>`;
+}
 function renderRecipeDetail() {
   const r = detailRecipe();
   if (r && linkedRecipe?.id !== r.id) ensureTimecodes(r);
@@ -4888,15 +4936,24 @@ function renderRecipeDetail() {
   const last = lastEatenLabel(r);
   const edit = !isViewer();
   // いつも使うのは「献立に入れる」「料理モード」「保存」だけ。動画・定番フォルダ・記録・編集・削除は ⋯ の中へ（2026-10-28 のユーザーの判断）。
-  const fLine = edit ? renderFolderLine(r) : "";
-  const more = edit ? `<details class="plan-more detail-more"><summary aria-label="${escapeAttr(r.title)}のメニュー">⋯</summary><div class="plan-more-menu">
-      ${r.videoUrl ? `<a class="text-button" href="${escapeAttr(r.videoUrl)}" target="_blank" rel="noreferrer">▶ 動画を開く</a>` : ""}
-      ${fLine}
-      ${saved ? `<button type="button" class="text-button" data-action="life-new-record" data-recipe="${escapeAttr(r.id)}">作った記録をつける</button><button type="button" class="text-button" data-action="edit-recipe" data-recipe="${escapeAttr(r.id)}">✏️ 編集する</button><button type="button" class="text-button danger" data-action="delete-recipe" data-recipe="${escapeAttr(r.id)}">このレシピを削除</button>` : ""}
-    </div></details>` : "";
+  // 送られてきたリンクで初めて来た人：何のアプリかと、始めるボタンだけ。使い始めた人向けの操作は出さない（APP_MAP §87）。
+  const visit = isSharedVisit();
+  // 📤 送る：⋯ に入れず、いつも見える所に（2026-12-24 のユーザーの判断）。
+  const shareBtn = shareButton(r, "share-button", `${menuIcon("send")}<span>送る</span>`);
+  const recipeAttr = `data-recipe="${escapeAttr(r.id)}"`;
+  if (!edit) prepareShare(r.id);
+  const more = edit ? moreMenu(r.title, "detail-more", [
+    r.videoUrl ? menuRow("play", "動画を開く", "", { href: r.videoUrl }) : "",
+    (saved ? menuRow("record", "作った記録をつける", `data-action="life-new-record" ${recipeAttr}`) : "")
+      + renderFolderRows(r)
+      + (saved ? menuRow("edit", "編集する", `data-action="edit-recipe" ${recipeAttr}`) : ""),
+    saved ? menuRow("trash", "削除する", `data-action="delete-recipe" ${recipeAttr}`, { danger: true }) : "",
+  ]) : "";
   const cookable = (r.steps || []).length > 0;
   // 献立に入れる・料理モード・保存を1行に（2026-11-20：材料まで早く）。
-  const actions = edit && extraPick
+  const actions = visit
+    ? (cookable ? `<div class="detail-actions"><button type="button" class="secondary-button" data-cook-mode="open">🍳 料理モードで見る</button></div>` : "")
+    : edit && extraPick
     ? `<div class="detail-actions detail-actions-main"><button type="button" class="primary-button detail-place" data-action="life-extra-add" data-recipe="${escapeAttr(r.id)}">🛒 買い物に足す（もう一品）</button>${cookable ? `<button type="button" class="secondary-button" data-cook-mode="open">🍳 料理モード</button>` : ""}</div>`
     : edit
     ? `<div class="detail-actions detail-actions-main"><button type="button" class="primary-button detail-place" data-action="life-place-open" data-recipe="${escapeAttr(r.id)}">🗓 献立に入れる</button>${cookable ? `<button type="button" class="secondary-button" data-cook-mode="open">🍳 料理モード</button>` : ""}${saved ? "" : `<button type="button" class="secondary-button" data-action="life-save-starter" data-recipe="${escapeAttr(r.id)}">🤍 保存</button>`}</div>`
@@ -4908,22 +4965,22 @@ function renderRecipeDetail() {
   // 今夜の4皿から開いた時：上は「‹ 4皿に戻る」、下に「✓ この料理にする／‹ 4皿に戻る」（新しく買う物も先に見せる）。
   const fromSwap = !!swapDate && swapDetailId === r.id;
   return `<section class="recipe-detail${fromSwap ? " is-from-swap" : ""}">
-    <div class="detail-top">${fromSwap ? `<button type="button" class="text-button cooking-back" data-action="life-swap-back">‹ ${swapSize()}皿に戻る</button>` : `<button type="button" class="text-button cooking-back" data-action="life-recipe-back">‹ レシピ一覧</button>`}<div class="detail-top-end">${objectionButton(r)}${more}</div></div>
+    <div class="detail-top">${visit ? `<p class="visit-about"><b>届いたレシピ</b><small>登録なし・無料で見られます</small></p>` : fromSwap ? `<button type="button" class="text-button cooking-back" data-action="life-swap-back">‹ ${swapSize()}皿に戻る</button>` : `<button type="button" class="text-button cooking-back" data-action="life-recipe-back">‹ レシピ一覧</button>`}<div class="detail-top-end">${visit ? "" : objectionButton(r)}${fromSwap ? "" : shareBtn}${visit ? "" : more}</div></div>
     ${renderCreatorCredit(r) || dishTile(r, "detail-photo")}
     <h2 class="detail-title">${escapeHtml(r.title)}</h2>
     <p class="detail-meta">${[r.planning?.minutes ? `⏱ ${r.planning.minutes}分` : "", `<span class="skill-stars" aria-label="必要なスキル ${Skills.rate(r).level}（5段階）">${Skills.stars(Skills.rate(r).level)}</span>`, last === "はじめて" ? "" : `前回：${escapeHtml(last)}`].filter(Boolean).join(" · ")}</p>
     ${fromSwap ? swapPickBar(r, swapCandidates().reuse) : actions}
     ${renderSourceNote(r, saved && edit)}
     ${servingsUnknownBanner(r, saved && edit)}
-    ${servingsSourceRow(r, saved && edit)}
+    ${visit ? "" : servingsSourceRow(r, saved && edit)}
     ${edit && saved && canRereadRecipe(r) && !r.steps?.length ? `<div class="reread-row is-empty"><p><b>作り方がまだありません</b>動画を見て読み取れます。</p><button type="button" class="primary-button" data-action="life-reread" data-recipe="${escapeAttr(r.id)}" ${rereadingId ? "disabled" : ""}>${rereadingId === r.id ? "動画を読んでいます…（最大2分）" : "🎬 動画から読み取る"}</button></div>` : ""}
-    ${renderLowSalt(r, edit)}
+    ${visit ? "" : renderLowSalt(r, edit)}
     ${ingredientsHead(r, servings)}
     ${cook.ingredients}
     ${cook.steps}
     ${r.note ? `<p class="detail-note">📝 ${escapeHtml(r.note)}</p>` : ""}
     ${fromSwap ? "" : videoBox}
-    ${pLine && !fromSwap ? `<div class="dish-group-box">${pLine}</div>` : ""}
+    ${pLine && !fromSwap && !visit ? `<div class="dish-group-box">${pLine}</div>` : ""}
     <details class="detail-about"><summary>ℹ️ このレシピについて</summary>
       ${meta.length ? `<p class="detail-meta">${meta.map(escapeHtml).join(" · ")}</p>` : ""}
       <div class="detail-tags">${tagLabels(r).map((t) => `<span class="chip">${escapeHtml(t)}</span>`).join("")}</div>
@@ -4931,8 +4988,10 @@ function renderRecipeDetail() {
       <p class="detail-history">${last === "はじめて" ? "まだ作っていません" : `前回：${escapeHtml(last)}`}${Object.keys(ratings).length ? ` · ${Object.entries(ratings).map(([n, c]) => `${escapeHtml(n)}：${escapeHtml(cycleLabel(c))}`).join(" / ")}` : ""}</p>
       ${edit && saved && canRereadRecipe(r) && r.steps?.length ? `<div class="reread-row"><button type="button" class="text-button" data-action="life-reread" data-recipe="${escapeAttr(r.id)}" ${rereadingId ? "disabled" : ""}>${rereadingId === r.id ? "動画を読んでいます…（最大2分）" : "🎬 作り方がおかしい？動画から読み直す"}</button></div>` : ""}
       ${saved ? renderSourceReload(r, edit) : ""}
+      ${saved && shareBtn ? `<p class="small muted">「送る」で相手に届くのは元のレシピです。メモや直した内容は送りません</p>` : ""}
     </details>
     <div class="yohaku-corner">${yohaku("wave")}</div>
+    ${visit ? renderVisitBar(r) : ""}
     ${renderPlaceSheet(r)}
   </section>`;
 }

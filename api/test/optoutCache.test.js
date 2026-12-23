@@ -24,6 +24,8 @@ test('stopping or restoring a channel takes effect on /api/trends and /api/popul
   t.after(() => new Promise((resolve) => { server.closeAllConnections?.(); server.close(resolve); }));
   const base = `http://127.0.0.1:${server.address().port}`;
   const ids = async (path) => (await (await fetch(base + path)).json()).items.map((i) => i.videoId);
+  const shared = async () => (await fetch(`${base}/api/recipes/youtube-f0000000001`)).status;
+  assert.equal(await shared(), 200);
   const trends = await fetch(base + '/api/trends');
   assert.equal(trends.headers.get('cache-control'), 'public, max-age=60', 'browsers keep it for a minute only');
   assert.deepEqual((await trends.json()).items.map((i) => i.videoId), ['f0000000001']);
@@ -32,11 +34,22 @@ test('stopping or restoring a channel takes effect on /api/trends and /api/popul
   assert.equal((await (await fetch(`${base}/api/creators/request`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: '@a' }) })).json()).status, 'pending');
   assert.deepEqual(await ids('/api/trends'), []);
   assert.deepEqual(await ids('/api/popular'), []);
+  assert.equal(await shared(), 404, '共有の URL（?recipe=）でも開けない');
   // 運営が確かめて掲載に戻す → すぐに戻る
   const auth = { 'Content-Type': 'application/json', Authorization: 'Bearer admin-test-token' };
   assert.equal((await (await fetch(`${base}/api/admin/creators/${chA}/decide`, { method: 'POST', headers: auth, body: JSON.stringify({ decision: 'restore' }) })).json()).status, 'restored');
   assert.deepEqual(await ids('/api/trends'), ['f0000000001']);
   assert.deepEqual(await ids('/api/popular'), ['f0000000002']);
+  assert.equal(await shared(), 200);
+  // 動画1本だけ外した時も
+  const entry = await store.get('creators/optout').catch(() => null);
+  if (entry) {
+    await store.put('creators/optout', { ...entry.envelope, videos: { f0000000001: { at: '2026-10-05' } } }, { ifGeneration: entry.generation });
+    const again = createApp({ ALLOWED_ORIGINS: '' }, { recipeStore: store, syncStore: null, photoStore: null, now: () => now }).listen(0, '127.0.0.1');
+    await once(again, 'listening');
+    t.after(() => new Promise((resolve) => { again.closeAllConnections?.(); again.close(resolve); }));
+    assert.equal((await fetch(`http://127.0.0.1:${again.address().port}/api/recipes/youtube-f0000000001`)).status, 404);
+  } else assert.fail('掲載停止の文書が見つからない');
 });
 
 test('review fix (#125): a repeated request that does not change what is stopped does not drop the caches', async () => {

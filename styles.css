@@ -3046,6 +3046,7 @@ body.has-page-title .brand-block { flex: 1 0 auto; }
 .creator-thanks { display: grid; gap: 6px; margin: 10px 0; padding: 12px; border-radius: 16px; background: var(--surface-soft); }
 .creator-thanks p { margin: 0; }
 .thanks-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.thanks-actions [data-action="life-share-recipe"] { grid-column: 1 / -1; }
 .thanks-actions .secondary-button { min-height: 44px; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 
 /* 手順の「▶」は番号のすぐ後ろ。 */
@@ -3550,9 +3551,6 @@ body.has-page-title .brand-block { flex: 1 0 auto; }
 .search-results button { flex: none; min-height: 40px; padding: 0 10px; }
 .folder-edit summary { font-size: 13px; color: var(--muted); cursor: pointer; }
 .folder-edit-row { display: flex; gap: 6px; margin: 8px 0; }
-.folder-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; font-size: 14px; }
-.folder-other summary { font-size: 12px; color: var(--muted); cursor: pointer; }
-.folder-other > div { display: grid; justify-items: start; }
 .folder-empty p { margin: 0 0 6px; }
 .child-name span, .fr-main b span, .rank-prompt b span { display: inline; }
 .swap-option .child-name { display: block; }
@@ -4082,8 +4080,7 @@ body.cook-mode-open #cook-timer-bar { top: calc(env(safe-area-inset-top, 0px) + 
 button.tile-variants { justify-self: start; margin: 2px 0 0; padding: 1px 8px; border: 1.5px solid var(--line, #efe4d6); border-radius: 999px; background: var(--surface, #fffdf8); color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 /* レシピの詳細：親（料理名）と定番フォルダの統合枠（APP_MAP §48）。 */
 .dish-group-box { margin: 8px 0; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); border: 1px solid var(--line); display: grid; gap: 8px; }
-.dish-group-box .parent-line, .dish-group-box .folder-line { margin: 0; padding: 0; background: none; border-radius: 0; }
-.dish-group-box .parent-line + .folder-line { padding-top: 8px; border-top: 1px dashed var(--line); }
+.dish-group-box .parent-line { margin: 0; padding: 0; background: none; border-radius: 0; }
 .parent-line { margin: 8px 0; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); display: grid; gap: 6px; }
 .parent-line p { margin: 0; }
 .parent-line .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -5364,3 +5361,55 @@ body.has-sheet { overflow: hidden; }
 /* 手順の文の中で、人数・食べる量に合わせて変えた分量（APP_MAP §80-3） */
 .step-amt { font-weight: 700; color: var(--ink); background: #fff3dc; border-radius: 4px; padding: 0 2px; }
 .step-amt-orig { font-size: 0.8em; color: var(--muted); }
+/* ⋯ の中：線のアイコン＋短い言葉を左にそろえる（daily-ui.js menuRow） */
+.plan-more[open] > .plan-more-menu { gap: 0; padding: 0; border: 1px solid var(--line); overflow: hidden; }
+.menu-group { display: grid; padding: 6px 0; }
+.menu-group + .menu-group { border-top: 1px solid var(--line); }
+.menu-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 6px 16px; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; line-height: 1.35; text-align: left; text-decoration: none; cursor: pointer; list-style: none; }
+.menu-row::-webkit-details-marker { display: none; }
+.menu-row:hover, .menu-row:active { background: var(--surface-soft); }
+.menu-row:focus-visible { outline: 3px solid var(--sage); outline-offset: -3px; }
+.menu-icon { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.menu-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.menu-text small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.menu-row.is-danger { color: #b3261e; }
+.menu-row.is-danger .menu-icon { stroke: currentColor; }
+.menu-sub > div { max-height: 220px; overflow-y: auto; }
+.menu-sub[open] > summary .menu-icon { transform: rotate(180deg); }
+.tile-more .menu-row { gap: 8px; padding: 6px 12px; font-size: 14px; white-space: nowrap; }
+.tile-more .menu-icon { width: 18px; height: 18px; }
+/* 一覧のカードは外側を切り取らない（切り取ると ⋯ の中が見えない）。開いているカードを隣より手前に */
+.recipe-tile.recipe-card { overflow: visible; }
+.recipe-tile:has(.tile-more[open]) { z-index: 5; }
+.plan-more-menu { scroll-margin: 80px 0 110px; }
+/* 幅の狭い端末：左の列は、カードの左端にそろえて画面の外へ出さない */
+@media (max-width: 374px) {
+  .recipe-tile:nth-child(odd) .tile-more { position: static; }
+  .recipe-tile:nth-child(odd) .tile-more[open] > div { top: auto; right: auto; left: 0; }
+}
+/* 📤 送る・送られてきた人の画面（APP_MAP §87） */
+.share-button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.share-button .menu-icon { width: 18px; height: 18px; stroke: var(--tomato); stroke-width: 2; }
+.share-button:focus-visible { outline: 3px solid var(--sage); outline-offset: 2px; }
+@media (max-width: 374px) {
+  .detail-top .share-button { padding: 0 10px; }
+  .detail-top .share-button span { display: none; }
+}
+.visit-about { display: grid; margin: 0; font-size: 16px; }
+.visit-about small { color: var(--muted); font-size: 12px; }
+.is-shared-visit .bottom-tabs, .is-shared-visit #profile-button { display: none; }
+.is-shared-visit .recipe-detail { padding-bottom: 150px; }
+.visit-bar { position: fixed; left: 50%; bottom: 0; z-index: 4; display: grid; gap: 6px; width: min(100%, 430px); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); border-top: 1px solid var(--line); background: var(--surface); box-shadow: 0 -8px 24px rgba(90, 60, 30, .1); text-align: center; }
+.visit-bar p { margin: 0; font-size: 13px; line-height: 1.5; }
+.visit-bar small { color: var(--muted); font-size: 12px; }
+.visit-bar .primary-button { width: 100%; min-height: 50px; }
+@media (max-height: 480px) {
+  .visit-bar { width: 100%; padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .visit-bar p { display: none; }
+  .visit-bar .primary-button { min-height: 44px; }
+  .is-shared-visit .recipe-detail { padding-bottom: 96px; }
+}
+/* 横持ちのスマホは左半分が動画なので、右半分に */
+@media (orientation: landscape) and (max-height: 520px) {
+  body:has(.creator-credit .video-frame) .visit-bar { left: 50vw; width: 50vw; transform: none; }
+}

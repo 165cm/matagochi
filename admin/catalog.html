@@ -923,7 +923,7 @@
     const boxes = ["pulse", "weekly", "first-week", "gates"].map(byId);
     boxes.forEach(box => box.textContent = "集計しています…");
     try {
-      const { weekly, gates, firstWeek } = await api(`/api/admin/usage?from=${from}&to=${to}`);
+      const { weekly, gates, firstWeek, share } = await api(`/api/admin/usage?from=${from}&to=${to}`);
       if (my !== session || request !== reportRequest) return;
       if (!weekly || !gates) throw new Error();
       const { current, prior, returned, retention } = weekly;
@@ -940,6 +940,7 @@
       summary.replaceChildren(el("p", period, "meta"), tiles.cloneNode(true), el("p", retentionText));
       renderWeeklyReview(summary, current, prior, labels, period, retentionText);
       renderFirstWeek(firstWeek, from, to);
+      if (share) byId("first-week").append(el("p", `📤 レシピを送った ${share.sent}回 → 届いたレシピから始めた ${share.joined}台（${from} 〜 ${to}）`));
       const gateBox = byId("gates");
       gateBox.replaceChildren(el("p", from + " 〜 " + to + "・匿名端末単位", "meta"));
       for (const [key, label] of [["week4Plan3","4週目に3日分以上の献立を決定"],["trialShop2","お試し中に買い物を2回以上完了"],["plusIntent","「プラスにする」を選択"]]) {

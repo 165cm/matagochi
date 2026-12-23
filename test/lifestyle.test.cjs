@@ -1917,3 +1917,34 @@ test("review fix #297: 「2分の1」is scaled as one fraction; 「6枚切り」
   assert.ok(b.includes("6枚切り") && b.includes("8枚切"));
   assert.ok(b.includes('<b class="step-amt">4枚</b>') && b.includes('<b class="step-amt">2枚</b>') && b.includes('<b class="step-amt">4切れ</b>'));
 });
+
+test("sharing a recipe sends only the common recipe link; missing ones send the video, and a failed connection sends nothing", async () => {
+  const run = app();
+  run('globalThis.sent=[];globalThis.toasts=[];showToast=(t)=>toasts.push(t);globalThis.location={origin:"https://example.com",pathname:"/matagochi/",search:"",hash:""};globalThis.navigator={share:async(d)=>{sent.push(d)}};globalThis.status=200;globalThis.calls=0;fetchWithTimeout=async()=>{calls++;if(!status)throw new Error("offline");return {ok:status===200,status,json:async()=>({title:"もとの料理名",channelTitle:"もとの作り手"})}}');
+  run('for(const [id,v] of [["a","abcdefghij1"],["b","abcdefghij2"],["c","abcdefghij3"]]) state.recipes.push({id,title:"料理"+id,author:"作り手",note:"ひみつのメモ",videoUrl:"https://www.youtube.com/watch?v="+v,ingredients:[],steps:[]})');
+  await run('shareRecipe("a")'); await run('shareRecipe("a")');
+  assert.equal(run("calls"), 1);
+  assert.ok(run("sent[0].text").endsWith("\nhttps://example.com/matagochi/?recipe=abcdefghij1&openExternalBrowser=1"), "the link is inside the text");
+  assert.equal(run("sent[0].url"), undefined, "not sent twice");
+  assert.ok(run("sent[0].text").includes("もとの料理名") && run("sent[0].text").includes("もとの作り手") && !run("JSON.stringify(sent)").includes("料理a"));
+  assert.ok(!run("JSON.stringify(sent)").includes("ひみつ"));
+  run("status=404"); await run('shareRecipe("b")');
+  assert.ok(run("sent[2].text").endsWith("\nhttps://www.youtube.com/watch?v=abcdefghij2"));
+  assert.ok(!run("sent[2].text").includes("料理b"), "an edited name never goes out");
+  run("status=0"); await run('shareRecipe("c")');
+  assert.equal(run("sent.length"), 3);
+  assert.ok(run("toasts.at(-1)").includes("つながりませんでした"));
+  run("status=200"); await run('shareRecipe("c")');
+  assert.equal(run("sent.length"), 4);
+  assert.equal(run('state.experienceEvents.filter((e)=>e.name==="recipe_shared").length'), 4, "only what was actually sent");
+  run('navigator.share=async()=>{const e=new Error();e.name="AbortError";throw e}'); await run('shareRecipe("c")');
+  assert.equal(run('state.experienceEvents.filter((e)=>e.name==="recipe_shared").length'), 4, "closing the sheet does not count");
+});
+test("review fix #298: once checked ahead, the share sheet opens within the tap itself (no waiting on the network)", async () => {
+  const run = app();
+  run('globalThis.sent=[];globalThis.calls=0;globalThis.location={origin:"https://example.com",pathname:"/",search:"",hash:""};globalThis.navigator={share:async(d)=>{sent.push(d)}};fetchWithTimeout=async()=>{calls++;return {ok:true,status:200,json:async()=>({title:"料理"})}};state.recipes.push({id:"a",title:"料理",videoUrl:"https://www.youtube.com/watch?v=abcdefghij1",ingredients:[],steps:[]})');
+  run('prepareShare("a");prepareShare("a")');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(run('shareRecipe("a");sent.length'), 1);
+  assert.equal(run("calls"), 1);
+});

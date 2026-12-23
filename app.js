@@ -13,7 +13,7 @@ const SYNC_POLL_MS = 15_000;
 const SYNC_ROOM_ID_PATTERN = /^[a-f0-9]{64}$/;
 
 const defaultFamily = ["自分"];
-const APP_VERSION = "20261223-step-amounts";
+const APP_VERSION = "20261224-recipe-share";
 const emptyDraft = { sourceServings: null, servingsManual: false, catalog: null, title: "", videoUrl: "", source: "", author: "", mealType: "dinner", caption: "", note: "", stepTimes: [], stepTimesFrom: undefined };
 const defaultRepeatCycle = "weekly";
 const repeatOptions = [
@@ -1582,6 +1582,7 @@ function renderView() {
   // Google側の画面が開いている間は元のiframeを壊さない。
   if (typeof googleAuthPending === "function" && googleAuthPending() && state.view === "settings") return;
   cancelAutoAdvance();
+  document.body.classList.toggle("is-shared-visit", typeof isSharedVisit === "function" && isSharedVisit());
   // 🛒 もう一品を選ぶのは、レシピタブ・レシピの画面の間だけ（APP_MAP §84）。
   if (typeof extraPick !== "undefined" && extraPick && !["collection", "recipe"].includes(state.view)) extraPick = false;
   if (typeof authTransferPage === "function" && authTransferPage()) {
@@ -1647,7 +1648,7 @@ function renderView() {
 // App-bar pattern: the logo on 今日, the page name elsewhere; a page's own buttons sit at the right.
 const PAGE_TITLES = { plan: "献立", shopping: "買い物", collection: "レシピ", recipe: "レシピ", register: "レシピを追加", playlist: "まとめて追加", repeat: "ふりかえり", recordDetails: "記録", cooking: "作る", settings: "設定", pantry: "常備品", talk: "ごはん方針" };
 function placePageChrome() {
-  const title = state.view === "register" && state.editingRecipeId ? "レシピを編集" : PAGE_TITLES[state.view] || "";
+  const title = state.view === "register" && state.editingRecipeId ? "レシピを編集" : isSharedVisit() ? "" : PAGE_TITLES[state.view] || "";
   const el = document.querySelector("#page-title");
   if (el) el.textContent = title;
   document.body.classList.toggle("has-page-title", !!title);
@@ -2177,12 +2178,12 @@ function renderRecipeTile(recipe) {
       <button type="button" class="tile-title" data-action="life-recipe-open" data-recipe="${escapeAttr(recipe.id)}">${escapeHtml(recipe.title)}</button>
       ${requestButton(recipe)}
       <div class="tile-foot"><small class="muted">${(() => { const n = cookCount(recipe); return n ? `✓ ${n}回作った` : escapeHtml(last === "はじめて" ? "まだ作っていない" : last); })()}</small>
-        ${isViewer() ? "" : `<details class="plan-more tile-more"><summary aria-label="${escapeAttr(recipe.title)}のメニュー">⋯</summary><div class="plan-more-menu">
-          ${recipe.videoUrl ? `<a class="text-button" href="${escapeAttr(recipe.videoUrl)}" target="_blank" rel="noreferrer">動画を開く</a>` : ""}
-          <button class="text-button" type="button" data-action="edit-recipe" data-recipe="${escapeAttr(recipe.id)}">編集</button>
-          <button class="text-button" type="button" data-action="life-new-record" data-recipe="${escapeAttr(recipe.id)}">作った記録をつける</button>
-          <button class="text-button danger" type="button" data-action="delete-recipe" data-recipe="${escapeAttr(recipe.id)}">削除</button>
-        </div></details>`}</div>
+        ${isViewer() ? "" : moreMenu(recipe.title, "tile-more", [
+          recipe.videoUrl ? menuRow("play", "動画を開く", "", { href: recipe.videoUrl }) : "",
+          menuRow("record", "作った記録をつける", `data-action="life-new-record" data-recipe="${escapeAttr(recipe.id)}"`)
+            + menuRow("edit", "編集する", `data-action="edit-recipe" data-recipe="${escapeAttr(recipe.id)}"`),
+          menuRow("trash", "削除する", `data-action="delete-recipe" data-recipe="${escapeAttr(recipe.id)}"`, { danger: true }),
+        ])}</div>
     </article>`;
 }
 let starterVariants = new Map();

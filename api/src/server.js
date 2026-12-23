@@ -368,7 +368,12 @@ export function createApp(env = process.env, deps = {}) {
     })());
   });
   app.get("/api/recipes/:id", async (req, res) => {
-    try { res.json(await catalog.get(req.params.id)); }
+    // 共有の URL（?recipe=動画ID）で誰でも開けるので、掲載停止・動画単位で外したものは出さない（APP_MAP §87）。
+    try {
+      const [recipe, excluded] = await Promise.all([catalog.get(req.params.id), creatorDesk.optedOut()]);
+      if (excluded.has(req.params.id.slice("youtube-".length)) || (recipe.channelId && excluded.has(recipe.channelId))) throw new ApiError(404, "recipe_not_found", "分析済みレシピがありません。");
+      res.json(recipe);
+    }
     catch (error) { const { status, body } = toErrorResponse(error); res.status(status).json(body); }
   });
 

@@ -27,7 +27,12 @@ test("the recipe screen leads with 🗓 献立に入れる; video, folders, reco
   run('handleDailyAction("life-save-starter",{recipe:"starter-03"})');
   html = run("renderRecipeDetail()");
   const menu = html.slice(html.indexOf('class="plan-more detail-more"'), html.indexOf("</details>", html.indexOf('class="plan-more detail-more"')));
-  assert.ok(menu.includes("編集する") && menu.includes("このレシピを削除") && menu.includes("作った記録をつける"), "in the ⋯ menu");
+  assert.ok(menu.includes("編集する") && menu.includes("削除する") && menu.includes("作った記録をつける"), "in the ⋯ menu");
+  // 中身は同じ形の行だけ。削除は最後のまとまりで、赤はそれだけ
+  assert.ok(!/text-button|secondary-button/.test(menu), "every item is a menu row");
+  assert.equal(menu.match(/is-danger/g).length, 1);
+  assert.ok(menu.lastIndexOf('class="menu-group"') < menu.indexOf("削除する") && menu.lastIndexOf("menu-row") <= menu.indexOf("is-danger"));
+  assert.equal(run('moreMenu("x","",["",""])'), "", "no empty ⋯");
   assert.ok(!html.includes("🤍 保存"), "already saved");
   // 家族の画面を見ているだけの人：献立に入れるはない（リクエストのまま）
   run("isViewer = () => true");

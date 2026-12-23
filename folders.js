@@ -271,16 +271,20 @@ function bindFolderForms() {
     document.querySelectorAll(".folder-pick-list li").forEach((li) => { li.hidden = !!q && !li.dataset.title.includes(q); });
   });
 }
-// レシピの画面：フォルダに入れる／見る（親の料理名がある時は1つの枠で分かりやすく統合）
-function renderFolderLine(r) {
+// レシピの画面の ⋯：フォルダに入れる／見る（行は daily-ui.js menuRow）
+function renderFolderRows(r) {
   if (isViewer() || r.mealType === "breakfast" || r.mealType === "lunch") return "";
+  const recipe = `data-recipe="${escapeAttr(r.id)}"`;
   const f = folderOfRecipe(r);
-  if (f) return `<div class="folder-line">📁 <button type="button" class="link-inline" data-action="life-folder-open" data-folder="${f.key}">${escapeHtml(f.name)}</button> の ${childLabel(r)}${f.pinDay ? ` <em class="fc-pin">📌毎週${WEEKDAYS[Number(f.pinDay)]}曜</em>` : ""}<button type="button" class="text-button" data-action="life-folder-leave" data-recipe="${escapeAttr(r.id)}">外す</button></div>`;
+  if (f) return menuRow("folder", "定番フォルダを見る", `data-action="life-folder-open" data-folder="${f.key}"`, { note: `${f.name}${f.pinDay ? `・毎週${WEEKDAYS[Number(f.pinDay)]}曜` : ""}` })
+    + menuRow("leave", "フォルダから外す", `data-action="life-folder-leave" ${recipe}`);
   const hit = suggestFolder(r.title);
   const others = folderList().filter((x) => x !== hit);
   const dishLabel = r.dish || dishNameOf(r.title);
-  return `<div class="folder-line">${hit ? dailyButton("life-folder-add", `📁「${escapeHtml(hit.name)}」に入れる`, `data-recipe="${escapeAttr(r.id)}" data-folder="${hit.key}"`) : dailyButton("life-folder-add", r.dish ? `📌 定番フォルダに登録（${escapeHtml(dishLabel)}）` : `📁 定番フォルダを作る（${escapeHtml(dishLabel)}）`, `data-recipe="${escapeAttr(r.id)}" data-folder="new"`)}
-    ${others.length || hit ? `<details class="folder-other"><summary>ほかのフォルダ</summary><div>${others.map((x) => `<button type="button" class="text-button" data-action="life-folder-add" data-recipe="${escapeAttr(r.id)}" data-folder="${x.key}">${escapeHtml(x.name)}</button>`).join("")}${hit ? `<button type="button" class="text-button" data-action="life-folder-add" data-recipe="${escapeAttr(r.id)}" data-folder="new">＋ 新しいフォルダ（${escapeHtml(dishLabel)}）</button>` : ""}</div></details>` : ""}</div>`;
+  const add = (key) => `data-action="life-folder-add" ${recipe} data-folder="${key}"`;
+  const main = hit ? menuRow("folder", "定番フォルダに入れる", add(hit.key), { note: hit.name }) : menuRow("folder", "定番フォルダを作る", add("new"), { note: dishLabel });
+  if (!others.length && !hit) return main;
+  return `${main}<details class="menu-sub"><summary class="menu-row">${menuIcon("more")}<span class="menu-text">ほかのフォルダ</span></summary><div>${others.map((x) => menuRow("", x.name, add(x.key))).join("")}${hit ? menuRow("", "新しく作る", add("new"), { note: dishLabel }) : ""}</div></details>`;
 }
 async function searchFolderVariants(f) {
   if (!API_BASE_URL) return;
