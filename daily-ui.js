@@ -4875,6 +4875,32 @@ function setRecipeServings(id, n, { date = "", by = "manual" } = {}) {
   }
   return changed;
 }
+// ⋯ の中の1行。どの行も「線のアイコン＋短い言葉」で左にそろえる（docs/UI_RULES.md）。
+const MENU_ICONS = {
+  play: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="m10.5 9 4.5 3-4.5 3z"/>',
+  send: '<path d="M12 15V4M8 7.5 12 3.5l4 4"/><path d="M5 12v5.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V12"/>',
+  record: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/>',
+  folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  leave: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/>',
+  more: '<path d="m7 10 5 5 5-5"/>',
+  edit: '<path d="M4.5 19.5 5.5 15 16 4.5l3.5 3.5L9 18.5z"/><path d="m13.5 7 3.5 3.5"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.3 10.5v5.5M13.7 10.5v5.5"/>',
+};
+const menuIcon = (name) => (MENU_ICONS[name] ? `<svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true">${MENU_ICONS[name]}</svg>` : '<span class="menu-icon"></span>');
+function menuRow(icon, label, attrs, { href = "", note = "", danger = false } = {}) {
+  const inner = `${menuIcon(icon)}<span class="menu-text">${escapeHtml(label)}${note ? `<small>${escapeHtml(note)}</small>` : ""}</span>`;
+  const cls = `menu-row${danger ? " is-danger" : ""}`;
+  return href ? `<a class="${cls}" href="${escapeAttr(href)}" target="_blank" rel="noreferrer">${inner}</a>` : `<button type="button" class="${cls}" ${attrs}>${inner}</button>`;
+}
+// 画面の下のほうで開いた時に、中身が下のタブに隠れないようにする。
+globalThis.document?.addEventListener?.("toggle", (event) => {
+  if (event.target?.open && event.target.matches?.(".plan-more")) event.target.querySelector(".plan-more-menu")?.scrollIntoView?.({ block: "nearest" });
+}, true);
+// まとまりごとに線で区切る。中身がなければ ⋯ も出さない。
+function moreMenu(title, cls, groups) {
+  const html = groups.filter(Boolean).map((g) => `<div class="menu-group">${g}</div>`).join("");
+  return html ? `<details class="plan-more ${cls}"><summary aria-label="${escapeAttr(title)}のメニュー">⋯</summary><div class="plan-more-menu">${html}</div></details>` : "";
+}
 function renderRecipeDetail() {
   const r = detailRecipe();
   if (r && linkedRecipe?.id !== r.id) ensureTimecodes(r);
@@ -4889,24 +4915,25 @@ function renderRecipeDetail() {
   const last = lastEatenLabel(r);
   const edit = !isViewer();
   // いつも使うのは「献立に入れる」「料理モード」「保存」だけ。動画・定番フォルダ・記録・編集・削除は ⋯ の中へ（2026-10-28 のユーザーの判断）。
-  const fLine = edit ? renderFolderLine(r) : "";
   // 📤 送る（APP_MAP §87）。動画のあるレシピだけ。閲覧者は ⋯ がないので、ボタンの行に出す。
-  const shareBtn = (cls) => (youtubeVideoId(r.videoUrl) ? `<button type="button" class="${cls}" data-action="life-share-recipe" data-recipe="${escapeAttr(r.id)}">📤 このレシピを送る</button>` : "");
-  const shareNote = saved && youtubeVideoId(r.videoUrl) ? '<small class="share-note">メモや直した内容は送りません</small>' : "";
+  const canShare = !!youtubeVideoId(r.videoUrl);
+  const recipeAttr = `data-recipe="${escapeAttr(r.id)}"`;
   if (!edit) prepareShare(r.id);
-  const more = edit ? `<details class="plan-more detail-more"><summary aria-label="${escapeAttr(r.title)}のメニュー">⋯</summary><div class="plan-more-menu">
-      ${r.videoUrl ? `<a class="text-button" href="${escapeAttr(r.videoUrl)}" target="_blank" rel="noreferrer">▶ 動画を開く</a>` : ""}
-      ${shareBtn("text-button")}${shareNote}
-      ${fLine}
-      ${saved ? `<button type="button" class="text-button" data-action="life-new-record" data-recipe="${escapeAttr(r.id)}">作った記録をつける</button><button type="button" class="text-button" data-action="edit-recipe" data-recipe="${escapeAttr(r.id)}">✏️ 編集する</button><button type="button" class="text-button danger" data-action="delete-recipe" data-recipe="${escapeAttr(r.id)}">このレシピを削除</button>` : ""}
-    </div></details>` : "";
+  const more = edit ? moreMenu(r.title, "detail-more", [
+    (r.videoUrl ? menuRow("play", "動画を開く", "", { href: r.videoUrl }) : "")
+      + (canShare ? menuRow("send", "レシピを送る", `data-action="life-share-recipe" ${recipeAttr}`, { note: saved ? "メモや直した内容は送りません" : "" }) : ""),
+    (saved ? menuRow("record", "作った記録をつける", `data-action="life-new-record" ${recipeAttr}`) : "")
+      + renderFolderRows(r)
+      + (saved ? menuRow("edit", "編集する", `data-action="edit-recipe" ${recipeAttr}`) : ""),
+    saved ? menuRow("trash", "削除する", `data-action="delete-recipe" ${recipeAttr}`, { danger: true }) : "",
+  ]) : "";
   const cookable = (r.steps || []).length > 0;
   // 献立に入れる・料理モード・保存を1行に（2026-11-20：材料まで早く）。
   const actions = edit && extraPick
     ? `<div class="detail-actions detail-actions-main"><button type="button" class="primary-button detail-place" data-action="life-extra-add" data-recipe="${escapeAttr(r.id)}">🛒 買い物に足す（もう一品）</button>${cookable ? `<button type="button" class="secondary-button" data-cook-mode="open">🍳 料理モード</button>` : ""}</div>`
     : edit
     ? `<div class="detail-actions detail-actions-main"><button type="button" class="primary-button detail-place" data-action="life-place-open" data-recipe="${escapeAttr(r.id)}">🗓 献立に入れる</button>${cookable ? `<button type="button" class="secondary-button" data-cook-mode="open">🍳 料理モード</button>` : ""}${saved ? "" : `<button type="button" class="secondary-button" data-action="life-save-starter" data-recipe="${escapeAttr(r.id)}">🤍 保存</button>`}</div>`
-    : `<div class="detail-actions">${requestButton(r)}${r.videoUrl ? `<a class="secondary-button link-button" href="${escapeAttr(r.videoUrl)}" target="_blank" rel="noreferrer">▶ 動画を開く</a>` : ""}${shareBtn("secondary-button")}</div>`;
+    : `<div class="detail-actions">${requestButton(r)}${r.videoUrl ? `<a class="secondary-button link-button" href="${escapeAttr(r.videoUrl)}" target="_blank" rel="noreferrer">▶ 動画を開く</a>` : ""}${canShare ? `<button type="button" class="secondary-button" data-action="life-share-recipe" ${recipeAttr}>📤 レシピを送る</button>` : ""}</div>`;
   const pLine = renderParentLine(r);
   // 最初から入っている料理（動画なし）は、同じ料理名の動画レシピがあれば、そちらへ誘う（2026-11-14 のユーザーの判断「動画ありを推し気味で」。APP_MAP §69）。
   const videoWays = !r.videoUrl && r.dish && /^starter-/.test(r.starterId || r.id) ? parentChildren(parentKeyOf(r)).filter((x) => x.videoUrl).length : 0;

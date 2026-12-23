@@ -13,7 +13,7 @@ const SYNC_POLL_MS = 15_000;
 const SYNC_ROOM_ID_PATTERN = /^[a-f0-9]{64}$/;
 
 const defaultFamily = ["自分"];
-const APP_VERSION = "20261223-recipe-share";
+const APP_VERSION = "20261224-recipe-share";
 const emptyDraft = { sourceServings: null, servingsManual: false, catalog: null, title: "", videoUrl: "", source: "", author: "", mealType: "dinner", caption: "", note: "", stepTimes: [], stepTimesFrom: undefined };
 const defaultRepeatCycle = "weekly";
 const repeatOptions = [
@@ -2177,12 +2177,12 @@ function renderRecipeTile(recipe) {
       <button type="button" class="tile-title" data-action="life-recipe-open" data-recipe="${escapeAttr(recipe.id)}">${escapeHtml(recipe.title)}</button>
       ${requestButton(recipe)}
       <div class="tile-foot"><small class="muted">${(() => { const n = cookCount(recipe); return n ? `✓ ${n}回作った` : escapeHtml(last === "はじめて" ? "まだ作っていない" : last); })()}</small>
-        ${isViewer() ? "" : `<details class="plan-more tile-more"><summary aria-label="${escapeAttr(recipe.title)}のメニュー">⋯</summary><div class="plan-more-menu">
-          ${recipe.videoUrl ? `<a class="text-button" href="${escapeAttr(recipe.videoUrl)}" target="_blank" rel="noreferrer">動画を開く</a>` : ""}
-          <button class="text-button" type="button" data-action="edit-recipe" data-recipe="${escapeAttr(recipe.id)}">編集</button>
-          <button class="text-button" type="button" data-action="life-new-record" data-recipe="${escapeAttr(recipe.id)}">作った記録をつける</button>
-          <button class="text-button danger" type="button" data-action="delete-recipe" data-recipe="${escapeAttr(recipe.id)}">削除</button>
-        </div></details>`}</div>
+        ${isViewer() ? "" : moreMenu(recipe.title, "tile-more", [
+          recipe.videoUrl ? menuRow("play", "動画を開く", "", { href: recipe.videoUrl }) : "",
+          menuRow("record", "作った記録をつける", `data-action="life-new-record" data-recipe="${escapeAttr(recipe.id)}"`)
+            + menuRow("edit", "編集する", `data-action="edit-recipe" data-recipe="${escapeAttr(recipe.id)}"`),
+          menuRow("trash", "削除する", `data-action="delete-recipe" data-recipe="${escapeAttr(recipe.id)}"`, { danger: true }),
+        ])}</div>
     </article>`;
 }
 let starterVariants = new Map();

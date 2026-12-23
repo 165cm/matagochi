@@ -741,7 +741,7 @@ async function shareRecipe(recipeId) {
     if (navigator.share) { await navigator.share({ text, url }); return; }
   } catch (error) { if (error?.name === "AbortError") return; }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); showToast(`📋 ${open ? "レシピ" : "動画"}のリンクをコピーしました。LINEなどに貼ってください`); }
-  catch { showToast("もう一度「このレシピを送る」を押してください"); }
+  catch { showToast("もう一度「レシピを送る」を押してください"); }
 }
 async function shareCooked(evaluationId) {
   const e = state.evaluations.find((x) => x.id === evaluationId);
