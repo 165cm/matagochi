@@ -707,7 +707,7 @@ async function cookedCard(photo, title, credit) {
 }
 // 📤 レシピの画面を送る（APP_MAP §87）。送るのは共通のレシピの URL だけ（メモ・直した内容・評価は入れない）。
 // 共通のレシピが無い・外された動画は、動画そのものの URL を送る。
-const shareable = new Map(); // 動画ID → 共通のレシピを開けるか（確かめている間は Promise）
+const shareable = new Map(); // 動画ID → 共通のレシピの料理名・投稿者名（開けない時は null。確かめている間は Promise）
 const recipeToShare = (id) => (linkedRecipe?.id === id ? linkedRecipe : null) || recipeById(id) || findDiscover(id);
 // 共有の画面は、押してすぐでないと開けない（通信を待つと断られる）。「送る」を出した時に、先に確かめておく（Codex review #298）。
 function prepareShare(recipeId) {
@@ -716,7 +716,10 @@ function prepareShare(recipeId) {
   const check = (async () => {
     const response = await fetchWithTimeout(`${API_BASE_URL}/api/recipes/youtube-${encodeURIComponent(videoId)}`, {}, 15000);
     if (!response.ok && response.status !== 404) throw new Error("unavailable");
-    return response.ok;
+    if (!response.ok) return null;
+    // 家庭で直した料理名・投稿者名は送らない（Codex review #298）
+    const item = await response.json();
+    return { title: String(item?.title || ""), author: String(item?.channelTitle || "") };
   })();
   shareable.set(videoId, check);
   check.then((ok) => shareable.set(videoId, ok), () => shareable.delete(videoId));
@@ -734,13 +737,13 @@ async function shareRecipe(recipeId) {
   if (!videoId) return;
   prepareShare(recipeId);
   let open = shareable.get(videoId);
-  if (typeof open !== "boolean") {
+  if (open instanceof Promise) {
     try { open = await open; }
     catch { showToast("つながりませんでした。少し待ってからもう一度押してください"); return; }
   }
   // openExternalBrowser=1：LINE の中の画面ではなく、いつものブラウザで開く（LINE の中で始めると、次に開いた時に設定が見つからない）。
   const url = open ? `${location.origin}${location.pathname}?recipe=${videoId}&openExternalBrowser=1` : `https://www.youtube.com/watch?v=${videoId}`;
-  const text = `🍳 「${recipe.title}」${recipe.author ? `\n動画：${recipe.author}さん` : ""}${open ? "\n材料と作り方はこちら（登録なしで見られます）" : ""}`;
+  const text = `🍳 ${open?.title ? `「${open.title}」` : "この料理、どう？"}${open?.author ? `\n動画：${open.author}さん` : ""}${open ? "\n材料と作り方はこちら（登録なしで見られます）" : ""}`;
   try {
     if (navigator.share) { await navigator.share({ text, url }); countShare(); return; }
   } catch (error) { if (error?.name === "AbortError") return; }

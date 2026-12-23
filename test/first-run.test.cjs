@@ -386,7 +386,7 @@ test("the invite shows in the after-deciding summary on the first decision, even
 });
 
 // 📤 送られてきたレシピから始める（2026-12-24 のユーザーの判断。APP_MAP §87）
-const visit = (run) => run(`fetchWithTimeout=async()=>({ok:true,status:200}); linkedRecipe={...clone(Lifestyle.curated.find((r)=>r.mealType==="dinner"&&Lifestyle.fit(r,Lifestyle.profile({servings:2}),today()).ok)),id:"youtube-abcdefghij1",starterId:undefined,title:"届いた料理",author:"作り手",videoUrl:"https://www.youtube.com/watch?v=abcdefghij1"}; recipeDetailId=linkedRecipe.id; state.view="recipe"; globalThis.location={pathname:"/",origin:"https://example.com",search:"",hash:""}`);
+const visit = (run) => run(`fetchWithTimeout=async()=>({ok:true,status:200,json:async()=>({title:"届いた料理"})}); linkedRecipe={...clone(Lifestyle.curated.find((r)=>r.mealType==="dinner"&&Lifestyle.fit(r,Lifestyle.profile({servings:2}),today()).ok)),id:"youtube-abcdefghij1",starterId:undefined,title:"届いた料理",author:"作り手",videoUrl:"https://www.youtube.com/watch?v=abcdefghij1"}; recipeDetailId=linkedRecipe.id; state.view="recipe"; globalThis.location={pathname:"/",origin:"https://example.com",search:"",hash:""}`);
 test("届いたレシピの画面は、はじめるボタンだけ。使っている人向けの操作は出さない", () => {
   const run = app();
   visit(run);
