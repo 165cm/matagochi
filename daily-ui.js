@@ -2323,7 +2323,7 @@ function cookSections(recipe, servings, ings = recipe.ingredients || []) {
   };
   const steps = recipe.steps || [];
   // 手順の文の中の分量も、材料と同じ倍率に（「しょうゆ大さじ2」→「大さじ3（動画は大さじ2）」。APP_MAP §80-3）。
-  const stepAmount = (a) => scaleAmountForServings(a, servings, recipeServingsBase(recipe).n, "", portionOf(recipe));
+  const stepAmount = (a, name = "") => scaleAmountForServings(a, servings, recipeServingsBase(recipe).n, name, portionOf(recipe));
   const amountFrom = recipe.videoUrl ? "動画" : "元";
   const stepOpt = { amount: stepAmount, from: amountFrom };
   // 覚えやすく書き直した手順があれば、それを表に（元の手順は各手順の下の「動画では」に。▶ はまとめた最初の元の手順の時刻。APP_MAP §49）。

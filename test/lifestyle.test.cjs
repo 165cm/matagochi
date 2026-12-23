@@ -1880,3 +1880,15 @@ test("the cooking screen shows step amounts for the family size", () => {
   const out = run('cookSections(state.recipes.find(x=>x.id==="step-amt"),4).steps');
   assert.ok(out.includes('<b class="step-amt">大さじ4</b>'));
 });
+test("review fix #297: 「1枚ずつ」「大さじ1ずつ」stay as written; eggs in step text round like the ingredient list", () => {
+  const run = app();
+  const html = (st, n, src, f = 1) => run(`CookMode.stepHtml(${JSON.stringify(st)},"1",{amount:(a,name)=>scaleAmountForServings(a,${n},${src},name,${f}),from:"動画"})`);
+  const t = html("皮を1枚ずつ汁で湿らせ、油を大さじ1ずつ足す。1〜2枚ずつのせる。しょうゆ大さじ2と砂糖", 4, 2);
+  assert.ok(t.includes("1枚ずつ") && t.includes("大さじ1ずつ") && t.includes("1〜2枚ずつ"));
+  assert.ok(t.includes('<b class="step-amt">大さじ4</b>'));
+  const egg = html("卵2個を溶く", 3, 2);
+  assert.ok(egg.includes('<b class="step-amt">3個</b>'));
+  assert.equal(run('scaleIngredient({sourceServings:2},{name:"卵",amount:"2個"},3)'), "3個");
+  const egg2 = html("卵2個を溶く", 2, 2, 1.25);
+  assert.equal((egg2.match(/step-amt">([^<]*)</) || [])[1], run('scaleAmountForServings("2個",2,2,"卵",1.25)'));
+});
