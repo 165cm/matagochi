@@ -1906,3 +1906,14 @@ test("review fix #297: per-person amounts (1人あたり2個・1人分大さじ1
   assert.ok(t.includes('<b class="step-amt">大さじ4</b>'));
   assert.equal((t.match(/step-amt"/g) || []).length, 1);
 });
+test("review fix #297: 「2分の1」is scaled as one fraction; 「6枚切り」is a bread size, not an amount", () => {
+  const run = app();
+  const html = (st) => run(`CookMode.stepHtml(${JSON.stringify(st)},"1",{amount:(a,name)=>scaleAmountForServings(a,4,2,name,1),from:"動画"})`);
+  const f = html("玉ねぎ2分の1個、しょうゆ大さじ2分の1を混ぜ、2分煮る");
+  assert.ok(f.includes('<b class="step-amt">1個</b><small class="step-amt-orig">（動画は2分の1個）</small>'));
+  assert.ok(f.includes('<b class="step-amt">大さじ1</b><small class="step-amt-orig">（動画は大さじ2分の1）</small>'));
+  assert.ok(f.includes('data-cook-timer="120"'));
+  const b = html("食パン（6枚切り）2枚を焼く。8枚切1枚。鮭2切れ");
+  assert.ok(b.includes("6枚切り") && b.includes("8枚切"));
+  assert.ok(b.includes('<b class="step-amt">4枚</b>') && b.includes('<b class="step-amt">2枚</b>') && b.includes('<b class="step-amt">4切れ</b>'));
+});

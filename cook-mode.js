@@ -33,15 +33,18 @@ const CookMode = (() => {
   }
   // 手順の文の中の分量（「しょうゆ大さじ2」「水200ml」「卵2個」「2〜3本」）を、材料と同じ倍率にする（APP_MAP §80-3）。
   // 時間・温度・長さ（3分・180度・2cm）、「4等分」「2個に切る」「1人2個」は変えない（量ではない）。
-  const NUM = "\\d+と\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:\\.\\d+)?";
-  // 「1枚ずつ」「大さじ1ずつ」は一度に扱う数（作業の単位）なので変えない（Codex review #297）。
+  // 「2分の1」は分数（1/2）として一まとまりで（Codex review #297）。
+  const NUM = "\\d+分の\\d+|\\d+と\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:\\.\\d+)?";
+  // 「1枚ずつ」「大さじ1ずつ」は一度に扱う数（作業の単位）、食パンの「6枚切り」は規格なので変えない（Codex review #297）。
   const SPOON = new RegExp(`(大さじ|小さじ|カップ)\\s*(${NUM})(?:\\s*[〜~ー\\-]\\s*(${NUM}))?(?![\\d./〜~ー\\-]|と\\d|\\s*杯?\\s*ずつ)`, "g");
-  const COUNT = new RegExp(`(?<![\\d./人])(${NUM})(?:\\s*[〜~ー\\-]\\s*(${NUM}))?\\s*(kg|g|ml|mL|cc|カップ|個|本|枚|切れ|丁|袋|パック|かけ|片|束|株|房|尾|合)(?!ね|葱|栗|に切|に分|\\s*ずつ|等分|cm|mm)`, "g");
+  const COUNT = new RegExp(`(?<![\\d./人])(${NUM})(?:\\s*[〜~ー\\-]\\s*(${NUM}))?\\s*(kg|g|ml|mL|cc|カップ|個|本|枚|切れ|丁|袋|パック|かけ|片|束|株|房|尾|合)(?!ね|葱|栗|に切|に分|\\s*ずつ|等分|cm|mm|切(?!れ))`, "g");
   function scaleStepAmounts(text, amount, from) {
     const same = (a, b) => String(a).replace(/\s+/g, "").replace(/[~ー\-]/g, "〜") === String(b).replace(/\s+/g, "").replace(/[~ー\-]/g, "〜");
     const show = (orig, scaled) => (scaled && !same(scaled, orig) ? `<b class="step-amt">${escapeHtml(scaled)}</b><small class="step-amt-orig">（${escapeHtml(from)}は${orig}）</small>` : orig);
     // 範囲（2〜3本）は、両はしを同じ倍率に。単位を付けて量りやすい数にそろえてから、単位を外す。
+    const frac = (x) => String(x).replace(/^(\d+)分の(\d+)$/, "$2/$1");
     const range = (a, b, unit, prefix = "", name = "") => {
+      a = frac(a); b = frac(b);
       const strip = (x) => String(x).replace(prefix, "").replace(unit, "");
       return `${prefix}${strip(amount(`${prefix}${a}${unit}`, name))}〜${strip(amount(`${prefix}${b}${unit}`, name))}${unit}`;
     };
@@ -53,8 +56,8 @@ const CookMode = (() => {
     const outside = (t, re, fn) => t.split(done).map((x, i) => (i % 2 ? x : x.replace(re, fn))).join("");
     // 「1人あたり2個」「1人分大さじ1」「ひとり1枚」は1人の量なので、人数では変えない（Codex review #297）。
     const perPerson = (str, offset) => /(?:(?:\d+|一)\s*(?:人|名)|ひとり|1人)\s*(?:あたり|当たり|につき|分|前)?\s*(?:の|に|は)?\s*$/.test(str.slice(Math.max(0, offset - 10), offset));
-    const t = outside(text, SPOON, (m, prefix, a, b, offset, str) => { if (perPerson(str, offset)) return m; const name = nameBefore(str, offset); return show(m, b ? range(a, b, "", prefix, name) : amount(`${prefix}${a}`, name)); });
-    return outside(t, COUNT, (m, a, b, unit, offset, str) => { if (perPerson(str, offset)) return m; const name = nameBefore(str, offset); return show(m, b ? range(a, b, unit, "", name) : amount(`${a}${unit}`, name)); });
+    const t = outside(text, SPOON, (m, prefix, a, b, offset, str) => { if (perPerson(str, offset)) return m; const name = nameBefore(str, offset); return show(m, b ? range(a, b, "", prefix, name) : amount(`${prefix}${frac(a)}`, name)); });
+    return outside(t, COUNT, (m, a, b, unit, offset, str) => { if (perPerson(str, offset)) return m; const name = nameBefore(str, offset); return show(m, b ? range(a, b, unit, "", name) : amount(`${frac(a)}${unit}`, name)); });
   }
   // タイマーの短い名前：時間のすぐあとの動き（「3分炒める」→「炒める」）。なければ前の言葉。
   function timerName(text, offset, len) {
