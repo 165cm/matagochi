@@ -1924,7 +1924,7 @@ test("sharing a recipe sends only the common recipe link; missing ones send the 
   run('for(const [id,v] of [["a","abcdefghij1"],["b","abcdefghij2"],["c","abcdefghij3"]]) state.recipes.push({id,title:"料理"+id,author:"作り手",note:"ひみつのメモ",videoUrl:"https://www.youtube.com/watch?v="+v,ingredients:[],steps:[]})');
   await run('shareRecipe("a")'); await run('shareRecipe("a")');
   assert.equal(run("calls"), 1);
-  assert.equal(run("sent[0].url"), "https://example.com/matagochi/?recipe=abcdefghij1");
+  assert.equal(run("sent[0].url"), "https://example.com/matagochi/?recipe=abcdefghij1&openExternalBrowser=1");
   assert.ok(run("sent[0].text").includes("料理a") && run("sent[0].text").includes("作り手"));
   assert.ok(!run("JSON.stringify(sent)").includes("ひみつ"));
   run("status=404"); await run('shareRecipe("b")');
@@ -1934,6 +1934,9 @@ test("sharing a recipe sends only the common recipe link; missing ones send the 
   assert.ok(run("toasts.at(-1)").includes("つながりませんでした"));
   run("status=200"); await run('shareRecipe("c")');
   assert.equal(run("sent.length"), 4);
+  assert.equal(run('state.experienceEvents.filter((e)=>e.name==="recipe_shared").length'), 4, "only what was actually sent");
+  run('navigator.share=async()=>{const e=new Error();e.name="AbortError";throw e}'); await run('shareRecipe("c")');
+  assert.equal(run('state.experienceEvents.filter((e)=>e.name==="recipe_shared").length'), 4, "closing the sheet does not count");
 });
 test("review fix #298: once checked ahead, the share sheet opens within the tap itself (no waiting on the network)", async () => {
   const run = app();

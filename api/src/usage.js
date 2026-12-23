@@ -4,7 +4,7 @@ import { tokyoDate, trialEndOf } from "./plusTrial.js";
 // 使われ方の集計（個人・家庭を特定しない）。端末ごとのランダムな番号で、1日1行：
 //   何日目か（使い始めた日から）・その日に起きたこと（献立を決めた・作った・評価した…の回数）・同期しているか・家族の人数・レシピ数。
 // 「1週間後にまた開いてくれているか」「ふたりの評価が何日目にたまるか」を確かめるため。設定から止められる。
-export const USAGE_EVENTS = ["plan_confirmed", "plan_days", "plan_swapped", "plan_url_inserted", "meal_cooked", "meal_rated", "meal_skipped", "cooking_opened", "recipe_saved", "playlist_imported", "shopping_completed", "push_on", "feedback_sent", "paywall_view", "plus_view", "plus_intent", "trial_started", "free_pick", "talk_started", "talk_followup", "talk_fixed", "talk_saved", "meal_replanned", "swap_opened", "swap_removed", "swap_undo", "swap_more", "swap_closed", "pass_asked"];
+export const USAGE_EVENTS = ["plan_confirmed", "plan_days", "plan_swapped", "plan_url_inserted", "meal_cooked", "meal_rated", "meal_skipped", "cooking_opened", "recipe_saved", "playlist_imported", "shopping_completed", "push_on", "feedback_sent", "paywall_view", "plus_view", "plus_intent", "trial_started", "free_pick", "talk_started", "talk_followup", "talk_fixed", "talk_saved", "meal_replanned", "swap_opened", "swap_removed", "swap_undo", "swap_more", "swap_closed", "pass_asked", "recipe_shared", "shared_joined"];
 const DAY_USERS = 20_000;
 const DAY = 86_400_000;
 const BUCKETS = [[0, 0], [1, 1], [2, 2], [3, 6], [7, 13], [14, 27], [28, 99999]];
@@ -185,7 +185,7 @@ export function createUsageBook(store, { now = Date.now } = {}) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) throw new ApiError(400, "invalid_range", "from・to は YYYY-MM-DD です。");
       const days = [];
       for (let t = Date.parse(from + "T12:00:00Z"); t <= Date.parse(to + "T12:00:00Z") && days.length < 120; t += DAY) days.push(new Date(t).toISOString().slice(0, 10));
-      const byDay = [], byAge = {};
+      const byDay = [], byAge = {}, share = { sent: 0, joined: 0 };
       const weekly = days.length >= 14 && days.at(-1) <= tokyoDate(now()) ? weeklyCollector(days.at(-1)) : null;
       const collector = usageGateCollector({ from, to, scanTo: days[days.length - 1], today: tokyoDate(now()) });
       for (const day of days) {
@@ -193,11 +193,13 @@ export function createUsageBook(store, { now = Date.now } = {}) {
         collector.collect(day, userMap);
         weekly?.collect(day, userMap);
         const users = Object.values(userMap);
-        const share = (ev) => users.length ? Math.round((users.filter((u) => u.e?.[ev]).length / users.length) * 100) : 0;
-        byDay.push({ day, users: users.length, synced: users.filter((u) => u.s).length, cooked: share("meal_cooked"), rated: share("meal_rated"), decided: share("plan_confirmed"), replanned: share("meal_replanned") });
+        const rate = (ev) => users.length ? Math.round((users.filter((u) => u.e?.[ev]).length / users.length) * 100) : 0;
+        byDay.push({ day, users: users.length, synced: users.filter((u) => u.s).length, cooked: rate("meal_cooked"), rated: rate("meal_rated"), decided: rate("plan_confirmed"), replanned: rate("meal_replanned") });
+        // 📤 レシピを送る：送った回数・送られたレシピから始めた人（APP_MAP §87）
+        for (const u of users) { share.sent += u.e?.recipe_shared || 0; if (u.e?.shared_joined) share.joined += 1; }
         for (const u of users) { const b = bucketOf(u.n); byAge[b] ||= { users: 0, cooked: 0, rated: 0, decided: 0 }; byAge[b].users += 1; for (const [k, ev] of [["cooked", "meal_cooked"], ["rated", "meal_rated"], ["decided", "plan_confirmed"]]) if (u.e?.[ev]) byAge[b][k] += 1; }
       }
-      return { from, to, byDay, byAge, firstWeek: collector.firstWeek(), weekly: weekly?.summary() ?? null, gates: collector.summary() };
+      return { from, to, byDay, byAge, share, firstWeek: collector.firstWeek(), weekly: weekly?.summary() ?? null, gates: collector.summary() };
     }
   };
 }

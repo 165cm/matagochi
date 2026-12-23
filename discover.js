@@ -683,7 +683,7 @@ const hashtagOf = (name) => String(name || "").replace(/[\s【】\[\]（）()・
 function renderCreatorThanks(recipe, evaluation) {
   if (!recipe?.videoUrl || !evaluation) return "";
   const name = recipe.author || "投稿者";
-  return `<div class="creator-thanks"><p class="small">🙏 <b>${escapeHtml(name)}</b>さんのレシピでした</p><div class="thanks-actions"><a class="secondary-button" href="${escapeAttr(recipe.videoUrl)}" target="_blank" rel="noopener">💬 「作ったよ」を伝える</a><button type="button" class="secondary-button" data-action="life-share-cooked" data-id="${escapeAttr(evaluation.id)}">📣 作ってみたをシェア</button></div><p class="muted small">動画のコメントは、投稿者のいちばんの励みになります。</p></div>`;
+  return `<div class="creator-thanks"><p class="small">🙏 <b>${escapeHtml(name)}</b>さんのレシピでした</p><div class="thanks-actions"><a class="secondary-button" href="${escapeAttr(recipe.videoUrl)}" target="_blank" rel="noopener">💬 「作ったよ」を伝える</a><button type="button" class="secondary-button" data-action="life-share-cooked" data-id="${escapeAttr(evaluation.id)}">📣 作ってみたをシェア</button>${shareButton(recipe, "secondary-button", "📤 このレシピを家族や友だちに送る")}</div><p class="muted small">動画のコメントは、投稿者のいちばんの励みになります。</p></div>`;
 }
 // 写真があれば、写真に料理名と出典を入れた画像にして共有（端末の中だけで作る）。なければ文章とリンクだけ。
 async function cookedCard(photo, title, credit) {
@@ -709,7 +709,7 @@ async function cookedCard(photo, title, credit) {
 // 共通のレシピが無い・外された動画は、動画そのものの URL を送る。
 const shareable = new Map(); // 動画ID → 共通のレシピを開けるか（確かめている間は Promise）
 const recipeToShare = (id) => (linkedRecipe?.id === id ? linkedRecipe : null) || recipeById(id) || findDiscover(id);
-// 共有の画面は、押してすぐでないと開けない（通信を待つと断られる）。⋯ を開いた時・閲覧者がレシピを開いた時に、先に確かめておく（Codex review #298）。
+// 共有の画面は、押してすぐでないと開けない（通信を待つと断られる）。「送る」を出した時に、先に確かめておく（Codex review #298）。
 function prepareShare(recipeId) {
   const videoId = youtubeVideoId(recipeToShare(recipeId)?.videoUrl);
   if (!videoId || shareable.has(videoId)) return;
@@ -721,10 +721,13 @@ function prepareShare(recipeId) {
   shareable.set(videoId, check);
   check.then((ok) => shareable.set(videoId, ok), () => shareable.delete(videoId));
 }
-globalThis.document?.addEventListener?.("toggle", (event) => {
-  const button = event.target?.open && event.target.querySelector?.('[data-action="life-share-recipe"]');
-  if (button) prepareShare(button.dataset.recipe);
-}, true);
+// 「送る」のボタン（レシピの画面の上・作った後の記録）。動画のないレシピには出さない。
+function shareButton(recipe, cls, label) {
+  if (!youtubeVideoId(recipe?.videoUrl) || !recipeToShare(recipe.id)) return "";
+  prepareShare(recipe.id);
+  return `<button type="button" class="${cls}" data-action="life-share-recipe" data-recipe="${escapeAttr(recipe.id)}" aria-label="このレシピを送る">${label}</button>`;
+}
+function countShare() { trackDaily("recipe_shared"); saveState({ scheduleSync: false }); }
 async function shareRecipe(recipeId) {
   const recipe = recipeToShare(recipeId);
   const videoId = youtubeVideoId(recipe?.videoUrl);
@@ -735,13 +738,14 @@ async function shareRecipe(recipeId) {
     try { open = await open; }
     catch { showToast("つながりませんでした。少し待ってからもう一度押してください"); return; }
   }
-  const url = open ? `${location.origin}${location.pathname}?recipe=${videoId}` : `https://www.youtube.com/watch?v=${videoId}`;
-  const text = `🍳 「${recipe.title}」${recipe.author ? `\n動画：${recipe.author}さん` : ""}`;
+  // openExternalBrowser=1：LINE の中の画面ではなく、いつものブラウザで開く（LINE の中で始めると、次に開いた時に設定が見つからない）。
+  const url = open ? `${location.origin}${location.pathname}?recipe=${videoId}&openExternalBrowser=1` : `https://www.youtube.com/watch?v=${videoId}`;
+  const text = `🍳 「${recipe.title}」${recipe.author ? `\n動画：${recipe.author}さん` : ""}${open ? "\n材料と作り方はこちら（登録なしで見られます）" : ""}`;
   try {
-    if (navigator.share) { await navigator.share({ text, url }); return; }
+    if (navigator.share) { await navigator.share({ text, url }); countShare(); return; }
   } catch (error) { if (error?.name === "AbortError") return; }
-  try { await navigator.clipboard.writeText(`${text}\n${url}`); showToast(`📋 ${open ? "レシピ" : "動画"}のリンクをコピーしました。LINEなどに貼ってください`); }
-  catch { showToast("もう一度「レシピを送る」を押してください"); }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); countShare(); showToast(`📋 ${open ? "レシピ" : "動画"}のリンクをコピーしました。LINEなどに貼ってください`); }
+  catch { showToast("もう一度「送る」を押してください"); }
 }
 async function shareCooked(evaluationId) {
   const e = state.evaluations.find((x) => x.id === evaluationId);

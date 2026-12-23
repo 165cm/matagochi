@@ -66,3 +66,11 @@ test('first week: requires day zero, counts independent actions through day seve
   const r = await book.report('2026-12-01', '2026-12-13');
   assert.deepEqual(r.firstWeek, { eligible: 3, pending: 1, returned: 1, decided: 2, shopped: 1, cooked: 2, rated: 1, decidedWithoutCooking: 1 });
 });
+
+test('sharing: counts how often recipes were sent and how many devices started from one', async () => {
+  const store = createMemorySyncStore();
+  const book = createUsageBook(store, { now: () => Date.parse('2026-12-20') });
+  await store.put('usage/2026-12-01', { users: { a: { n: 3, e: { recipe_shared: 2 } }, b: { n: 0, e: { shared_joined: 1 } } } });
+  await store.put('usage/2026-12-02', { users: { b: { n: 1, e: { recipe_shared: 1 } } } });
+  assert.deepEqual((await book.report('2026-12-01', '2026-12-13')).share, { sent: 3, joined: 1 });
+});

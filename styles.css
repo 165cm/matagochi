@@ -3046,6 +3046,7 @@ body.has-page-title .brand-block { flex: 1 0 auto; }
 .creator-thanks { display: grid; gap: 6px; margin: 10px 0; padding: 12px; border-radius: 16px; background: var(--surface-soft); }
 .creator-thanks p { margin: 0; }
 .thanks-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.thanks-actions [data-action="life-share-recipe"] { grid-column: 1 / -1; }
 .thanks-actions .secondary-button { min-height: 44px; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 
 /* 手順の「▶」は番号のすぐ後ろ。 */
@@ -5385,4 +5386,30 @@ body.has-sheet { overflow: hidden; }
 @media (max-width: 374px) {
   .recipe-tile:nth-child(odd) .tile-more { position: static; }
   .recipe-tile:nth-child(odd) .tile-more[open] > div { top: auto; right: auto; left: 0; }
+}
+/* 📤 送る・送られてきた人の画面（APP_MAP §87） */
+.share-button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.share-button .menu-icon { width: 18px; height: 18px; stroke: var(--tomato); stroke-width: 2; }
+.share-button:focus-visible { outline: 3px solid var(--sage); outline-offset: 2px; }
+@media (max-width: 374px) {
+  .detail-top .share-button { padding: 0 10px; }
+  .detail-top .share-button span { display: none; }
+}
+.visit-about { display: grid; margin: 0; font-size: 16px; }
+.visit-about small { color: var(--muted); font-size: 12px; }
+.is-shared-visit .bottom-tabs, .is-shared-visit #profile-button { display: none; }
+.is-shared-visit .recipe-detail { padding-bottom: 150px; }
+.visit-bar { position: fixed; left: 50%; bottom: 0; z-index: 4; display: grid; gap: 6px; width: min(100%, 430px); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); border-top: 1px solid var(--line); background: var(--surface); box-shadow: 0 -8px 24px rgba(90, 60, 30, .1); text-align: center; }
+.visit-bar p { margin: 0; font-size: 13px; line-height: 1.5; }
+.visit-bar small { color: var(--muted); font-size: 12px; }
+.visit-bar .primary-button { width: 100%; min-height: 50px; }
+@media (max-height: 480px) {
+  .visit-bar { width: 100%; padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .visit-bar p { display: none; }
+  .visit-bar .primary-button { min-height: 44px; }
+  .is-shared-visit .recipe-detail { padding-bottom: 96px; }
+}
+/* 横持ちのスマホは左半分が動画なので、右半分に */
+@media (orientation: landscape) and (max-height: 520px) {
+  body:has(.creator-credit .video-frame) .visit-bar { left: 50vw; width: 50vw; transform: none; }
 }

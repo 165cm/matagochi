@@ -1582,6 +1582,7 @@ function renderView() {
   // Google側の画面が開いている間は元のiframeを壊さない。
   if (typeof googleAuthPending === "function" && googleAuthPending() && state.view === "settings") return;
   cancelAutoAdvance();
+  document.body.classList.toggle("is-shared-visit", typeof isSharedVisit === "function" && isSharedVisit());
   // 🛒 もう一品を選ぶのは、レシピタブ・レシピの画面の間だけ（APP_MAP §84）。
   if (typeof extraPick !== "undefined" && extraPick && !["collection", "recipe"].includes(state.view)) extraPick = false;
   if (typeof authTransferPage === "function" && authTransferPage()) {
@@ -1647,7 +1648,7 @@ function renderView() {
 // App-bar pattern: the logo on 今日, the page name elsewhere; a page's own buttons sit at the right.
 const PAGE_TITLES = { plan: "献立", shopping: "買い物", collection: "レシピ", recipe: "レシピ", register: "レシピを追加", playlist: "まとめて追加", repeat: "ふりかえり", recordDetails: "記録", cooking: "作る", settings: "設定", pantry: "常備品", talk: "ごはん方針" };
 function placePageChrome() {
-  const title = state.view === "register" && state.editingRecipeId ? "レシピを編集" : PAGE_TITLES[state.view] || "";
+  const title = state.view === "register" && state.editingRecipeId ? "レシピを編集" : isSharedVisit() ? "" : PAGE_TITLES[state.view] || "";
   const el = document.querySelector("#page-title");
   if (el) el.textContent = title;
   document.body.classList.toggle("has-page-title", !!title);
