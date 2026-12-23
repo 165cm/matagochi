@@ -1857,3 +1857,26 @@ test("review fix #296: changing the family size after shopping puts the dish bac
   const rice = run('JSON.stringify(dailyShopping().find(i=>i.name==="ごはん"))');
   assert.ok(rice && JSON.parse(rice).recheck === true);
 });
+test("step text amounts follow the serving count and portion; times, cuts and per-person counts stay as written", () => {
+  const run = app();
+  const html = (st, n, src = 2) => run(`CookMode.stepHtml(${JSON.stringify(st)},"1",{amount:(a)=>scaleAmountForServings(a,${n},${src},"",1),from:"動画"})`);
+  const four = html("しょうゆ大さじ2、水200mlと卵2個を加えて3分煮る。玉ねぎ1個を4等分、2cm幅。豚肉2〜3枚。1人2個ずつ", 4);
+  assert.ok(four.includes('<b class="step-amt">大さじ4</b><small class="step-amt-orig">（動画は大さじ2）</small>'));
+  assert.ok(four.includes('<b class="step-amt">400ml</b>'));
+  assert.ok(four.includes('<b class="step-amt">4個</b>'));
+  assert.ok(four.includes('<b class="step-amt">2個</b>'));
+  assert.ok(four.includes('<b class="step-amt">4〜6枚</b>'));
+  assert.ok(four.includes("4等分") && four.includes("2cm幅") && four.includes("1人2個ずつ"));
+  assert.ok(four.includes('data-cook-timer="180"'));
+  const same = html("しょうゆ大さじ2を加える", 2);
+  assert.ok(!same.includes("step-amt"));
+  // 元の人数が分からず目安も出ない時は、食べる量の倍率だけ（×1なら変えない）
+  assert.ok(!run(`CookMode.stepHtml("水200ml","1",{amount:(a)=>scaleAmountForServings(a,4,null,"",1)})`).includes("step-amt"));
+  assert.ok(run(`CookMode.stepHtml("水200ml","1",{amount:(a)=>scaleAmountForServings(a,4,null,"",1.5)})`).includes('<b class="step-amt">300ml</b>'));
+});
+test("the cooking screen shows step amounts for the family size", () => {
+  const run = app();
+  run('state.servingCount=4;const r={...clone(Lifestyle.curated[0]),id:"step-amt",sourceServings:2,steps:["しょうゆ大さじ2を回し入れる"],guide:undefined};state.recipes.push(r)');
+  const out = run('cookSections(state.recipes.find(x=>x.id==="step-amt"),4).steps');
+  assert.ok(out.includes('<b class="step-amt">大さじ4</b>'));
+});
