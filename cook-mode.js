@@ -51,8 +51,10 @@ const CookMode = (() => {
     // 先に「大さじ・小さじ・カップ＋数」、残りの「数＋単位」はその後（変えた所の数は二度かけない）。
     const done = /(<b class="step-amt">.*?<\/small>)/;
     const outside = (t, re, fn) => t.split(done).map((x, i) => (i % 2 ? x : x.replace(re, fn))).join("");
-    const t = outside(text, SPOON, (m, prefix, a, b, offset, str) => { const name = nameBefore(str, offset); return show(m, b ? range(a, b, "", prefix, name) : amount(`${prefix}${a}`, name)); });
-    return outside(t, COUNT, (m, a, b, unit, offset, str) => { const name = nameBefore(str, offset); return show(m, b ? range(a, b, unit, "", name) : amount(`${a}${unit}`, name)); });
+    // 「1人あたり2個」「1人分大さじ1」「ひとり1枚」は1人の量なので、人数では変えない（Codex review #297）。
+    const perPerson = (str, offset) => /(?:(?:\d+|一)\s*(?:人|名)|ひとり|1人)\s*(?:あたり|当たり|につき|分|前)?\s*(?:の|に|は)?\s*$/.test(str.slice(Math.max(0, offset - 10), offset));
+    const t = outside(text, SPOON, (m, prefix, a, b, offset, str) => { if (perPerson(str, offset)) return m; const name = nameBefore(str, offset); return show(m, b ? range(a, b, "", prefix, name) : amount(`${prefix}${a}`, name)); });
+    return outside(t, COUNT, (m, a, b, unit, offset, str) => { if (perPerson(str, offset)) return m; const name = nameBefore(str, offset); return show(m, b ? range(a, b, unit, "", name) : amount(`${a}${unit}`, name)); });
   }
   // タイマーの短い名前：時間のすぐあとの動き（「3分炒める」→「炒める」）。なければ前の言葉。
   function timerName(text, offset, len) {

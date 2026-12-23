@@ -1899,3 +1899,10 @@ test("review fix #297: the egg rounding applies only to the egg, not to the next
   assert.ok(t.includes(`<b class="step-amt">${run('scaleIngredient({sourceServings:2},{name:"玉ねぎ",amount:"1個"},1)')}</b>`));
   assert.ok(t.includes('<b class="step-amt">1/2個</b>'));
 });
+test("review fix #297: per-person amounts (1人あたり2個・1人分大さじ1・ひとり1枚) stay as written", () => {
+  const run = app();
+  const t = run(`CookMode.stepHtml("1人あたり2個を盛り付ける。1人分大さじ1のタレ、ひとり1枚をのせる。2人分の具に、しょうゆ大さじ2","1",{amount:(a,name)=>scaleAmountForServings(a,4,2,name,1),from:"動画"})`);
+  assert.ok(t.includes("1人あたり2個") && t.includes("1人分大さじ1") && t.includes("ひとり1枚"));
+  assert.ok(t.includes('<b class="step-amt">大さじ4</b>'));
+  assert.equal((t.match(/step-amt"/g) || []).length, 1);
+});
