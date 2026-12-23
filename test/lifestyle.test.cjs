@@ -1892,3 +1892,10 @@ test("review fix #297: 「1枚ずつ」「大さじ1ずつ」stay as written; eg
   const egg2 = html("卵2個を溶く", 2, 2, 1.25);
   assert.equal((egg2.match(/step-amt">([^<]*)</) || [])[1], run('scaleAmountForServings("2個",2,2,"卵",1.25)'));
 });
+test("review fix #297: the egg rounding applies only to the egg, not to the next ingredient in the same sentence", () => {
+  const run = app();
+  const t = run(`CookMode.stepHtml("卵2個と玉ねぎ1個を混ぜる","1",{amount:(a,name)=>scaleAmountForServings(a,1,2,name,1),from:"動画"})`);
+  assert.ok(t.includes('<b class="step-amt">1個</b><small class="step-amt-orig">（動画は2個）</small>'));
+  assert.ok(t.includes(`<b class="step-amt">${run('scaleIngredient({sourceServings:2},{name:"玉ねぎ",amount:"1個"},1)')}</b>`));
+  assert.ok(t.includes('<b class="step-amt">1/2個</b>'));
+});

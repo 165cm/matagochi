@@ -46,7 +46,8 @@ const CookMode = (() => {
       return `${prefix}${strip(amount(`${prefix}${a}${unit}`, name))}〜${strip(amount(`${prefix}${b}${unit}`, name))}${unit}`;
     };
     // 分量のすぐ前の言葉（「卵2個」の「卵」）。材料の一覧と同じ丸め（卵は1個きざみ）にするため（Codex review #297）。
-    const nameBefore = (str, offset) => str.slice(Math.max(0, offset - 10), offset).split(/[、。,.\s>]/).pop();
+    // 前の材料の分量や「と」「や」で区切り、すぐ前の1語だけにする（「卵2個と玉ねぎ1個」の玉ねぎに卵の丸めを使わない）。
+    const nameBefore = (str, offset) => str.slice(Math.max(0, offset - 12), offset).split(/[、。,.\s>・とやをにでへ\d)）]/).pop();
     // 先に「大さじ・小さじ・カップ＋数」、残りの「数＋単位」はその後（変えた所の数は二度かけない）。
     const done = /(<b class="step-amt">.*?<\/small>)/;
     const outside = (t, re, fn) => t.split(done).map((x, i) => (i % 2 ? x : x.replace(re, fn))).join("");
