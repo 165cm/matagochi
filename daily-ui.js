@@ -4893,6 +4893,7 @@ function renderRecipeDetail() {
   // 📤 送る（APP_MAP §87）。動画のあるレシピだけ。閲覧者は ⋯ がないので、ボタンの行に出す。
   const shareBtn = (cls) => (youtubeVideoId(r.videoUrl) ? `<button type="button" class="${cls}" data-action="life-share-recipe" data-recipe="${escapeAttr(r.id)}">📤 このレシピを送る</button>` : "");
   const shareNote = saved && youtubeVideoId(r.videoUrl) ? '<small class="share-note">メモや直した内容は送りません</small>' : "";
+  if (!edit) prepareShare(r.id);
   const more = edit ? `<details class="plan-more detail-more"><summary aria-label="${escapeAttr(r.title)}のメニュー">⋯</summary><div class="plan-more-menu">
       ${r.videoUrl ? `<a class="text-button" href="${escapeAttr(r.videoUrl)}" target="_blank" rel="noreferrer">▶ 動画を開く</a>` : ""}
       ${shareBtn("text-button")}${shareNote}

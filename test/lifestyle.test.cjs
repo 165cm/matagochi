@@ -1935,3 +1935,11 @@ test("sharing a recipe sends only the common recipe link; missing ones send the 
   run("status=200"); await run('shareRecipe("c")');
   assert.equal(run("sent.length"), 4);
 });
+test("review fix #298: once checked ahead, the share sheet opens within the tap itself (no waiting on the network)", async () => {
+  const run = app();
+  run('globalThis.sent=[];globalThis.calls=0;globalThis.location={origin:"https://example.com",pathname:"/",search:"",hash:""};globalThis.navigator={share:async(d)=>{sent.push(d)}};fetchWithTimeout=async()=>{calls++;return {ok:true,status:200}};state.recipes.push({id:"a",title:"料理",videoUrl:"https://www.youtube.com/watch?v=abcdefghij1",ingredients:[],steps:[]})');
+  run('prepareShare("a");prepareShare("a")');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(run('shareRecipe("a");sent.length'), 1);
+  assert.equal(run("calls"), 1);
+});

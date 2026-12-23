@@ -707,19 +707,34 @@ async function cookedCard(photo, title, credit) {
 }
 // 📤 レシピの画面を送る（APP_MAP §87）。送るのは共通のレシピの URL だけ（メモ・直した内容・評価は入れない）。
 // 共通のレシピが無い・外された動画は、動画そのものの URL を送る。
-const shareable = new Map(); // 動画ID → 共通のレシピを開けるか（押し直した時に待たせない）
+const shareable = new Map(); // 動画ID → 共通のレシピを開けるか（確かめている間は Promise）
+const recipeToShare = (id) => (linkedRecipe?.id === id ? linkedRecipe : null) || recipeById(id) || findDiscover(id);
+// 共有の画面は、押してすぐでないと開けない（通信を待つと断られる）。⋯ を開いた時・閲覧者がレシピを開いた時に、先に確かめておく（Codex review #298）。
+function prepareShare(recipeId) {
+  const videoId = youtubeVideoId(recipeToShare(recipeId)?.videoUrl);
+  if (!videoId || shareable.has(videoId)) return;
+  const check = (async () => {
+    const response = await fetchWithTimeout(`${API_BASE_URL}/api/recipes/youtube-${encodeURIComponent(videoId)}`, {}, 15000);
+    if (!response.ok && response.status !== 404) throw new Error("unavailable");
+    return response.ok;
+  })();
+  shareable.set(videoId, check);
+  check.then((ok) => shareable.set(videoId, ok), () => shareable.delete(videoId));
+}
+globalThis.document?.addEventListener?.("toggle", (event) => {
+  const button = event.target?.open && event.target.querySelector?.('[data-action="life-share-recipe"]');
+  if (button) prepareShare(button.dataset.recipe);
+}, true);
 async function shareRecipe(recipeId) {
-  const recipe = (linkedRecipe?.id === recipeId ? linkedRecipe : null) || recipeById(recipeId) || findDiscover(recipeId);
+  const recipe = recipeToShare(recipeId);
   const videoId = youtubeVideoId(recipe?.videoUrl);
   if (!videoId) return;
-  if (!shareable.has(videoId)) {
-    try {
-      const response = await fetchWithTimeout(`${API_BASE_URL}/api/recipes/youtube-${encodeURIComponent(videoId)}`, {}, 15000);
-      if (!response.ok && response.status !== 404) throw new Error("unavailable");
-      shareable.set(videoId, response.ok);
-    } catch { showToast("つながりませんでした。少し待ってからもう一度押してください"); return; }
+  prepareShare(recipeId);
+  let open = shareable.get(videoId);
+  if (typeof open !== "boolean") {
+    try { open = await open; }
+    catch { showToast("つながりませんでした。少し待ってからもう一度押してください"); return; }
   }
-  const open = shareable.get(videoId);
   const url = open ? `${location.origin}${location.pathname}?recipe=${videoId}` : `https://www.youtube.com/watch?v=${videoId}`;
   const text = `🍳 「${recipe.title}」${recipe.author ? `\n動画：${recipe.author}さん` : ""}`;
   try {
