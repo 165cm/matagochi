@@ -1917,3 +1917,21 @@ test("review fix #297: 「2分の1」is scaled as one fraction; 「6枚切り」
   assert.ok(b.includes("6枚切り") && b.includes("8枚切"));
   assert.ok(b.includes('<b class="step-amt">4枚</b>') && b.includes('<b class="step-amt">2枚</b>') && b.includes('<b class="step-amt">4切れ</b>'));
 });
+
+test("sharing a recipe sends only the common recipe link; missing ones send the video, and a failed connection sends nothing", async () => {
+  const run = app();
+  run('globalThis.sent=[];globalThis.toasts=[];showToast=(t)=>toasts.push(t);globalThis.location={origin:"https://example.com",pathname:"/matagochi/",search:"",hash:""};globalThis.navigator={share:async(d)=>{sent.push(d)}};globalThis.status=200;globalThis.calls=0;fetchWithTimeout=async()=>{calls++;if(!status)throw new Error("offline");return {ok:status===200,status}}');
+  run('for(const [id,v] of [["a","abcdefghij1"],["b","abcdefghij2"],["c","abcdefghij3"]]) state.recipes.push({id,title:"料理"+id,author:"作り手",note:"ひみつのメモ",videoUrl:"https://www.youtube.com/watch?v="+v,ingredients:[],steps:[]})');
+  await run('shareRecipe("a")'); await run('shareRecipe("a")');
+  assert.equal(run("calls"), 1);
+  assert.equal(run("sent[0].url"), "https://example.com/matagochi/?recipe=abcdefghij1");
+  assert.ok(run("sent[0].text").includes("料理a") && run("sent[0].text").includes("作り手"));
+  assert.ok(!run("JSON.stringify(sent)").includes("ひみつ"));
+  run("status=404"); await run('shareRecipe("b")');
+  assert.equal(run("sent[2].url"), "https://www.youtube.com/watch?v=abcdefghij2");
+  run("status=0"); await run('shareRecipe("c")');
+  assert.equal(run("sent.length"), 3);
+  assert.ok(run("toasts.at(-1)").includes("つながりませんでした"));
+  run("status=200"); await run('shareRecipe("c")');
+  assert.equal(run("sent.length"), 4);
+});

@@ -705,6 +705,29 @@ async function cookedCard(photo, title, credit) {
   const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.88));
   return new File([blob], "ripigochi.jpg", { type: "image/jpeg" });
 }
+// 📤 レシピの画面を送る（APP_MAP §87）。送るのは共通のレシピの URL だけ（メモ・直した内容・評価は入れない）。
+// 共通のレシピが無い・外された動画は、動画そのものの URL を送る。
+const shareable = new Map(); // 動画ID → 共通のレシピを開けるか（押し直した時に待たせない）
+async function shareRecipe(recipeId) {
+  const recipe = (linkedRecipe?.id === recipeId ? linkedRecipe : null) || recipeById(recipeId) || findDiscover(recipeId);
+  const videoId = youtubeVideoId(recipe?.videoUrl);
+  if (!videoId) return;
+  if (!shareable.has(videoId)) {
+    try {
+      const response = await fetchWithTimeout(`${API_BASE_URL}/api/recipes/youtube-${encodeURIComponent(videoId)}`, {}, 15000);
+      if (!response.ok && response.status !== 404) throw new Error("unavailable");
+      shareable.set(videoId, response.ok);
+    } catch { showToast("つながりませんでした。少し待ってからもう一度押してください"); return; }
+  }
+  const open = shareable.get(videoId);
+  const url = open ? `${location.origin}${location.pathname}?recipe=${videoId}` : `https://www.youtube.com/watch?v=${videoId}`;
+  const text = `🍳 「${recipe.title}」${recipe.author ? `\n動画：${recipe.author}さん` : ""}`;
+  try {
+    if (navigator.share) { await navigator.share({ text, url }); return; }
+  } catch (error) { if (error?.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); showToast(`📋 ${open ? "レシピ" : "動画"}のリンクをコピーしました。LINEなどに貼ってください`); }
+  catch { showToast("もう一度「このレシピを送る」を押してください"); }
+}
 async function shareCooked(evaluationId) {
   const e = state.evaluations.find((x) => x.id === evaluationId);
   const recipe = e && (recipeById(e.recipeId) || findDiscover(e.recipeId));

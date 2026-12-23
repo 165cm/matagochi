@@ -5364,3 +5364,5 @@ body.has-sheet { overflow: hidden; }
 /* 手順の文の中で、人数・食べる量に合わせて変えた分量（APP_MAP §80-3） */
 .step-amt { font-weight: 700; color: var(--ink); background: #fff3dc; border-radius: 4px; padding: 0 2px; }
 .step-amt-orig { font-size: 0.8em; color: var(--muted); }
+/* 📤 このレシピを送る（APP_MAP §87） */
+.detail-more .share-note { display: block; margin: -4px 0 4px; padding: 0 12px; font-size: 12px; text-align: center; color: var(--muted); }

@@ -3567,6 +3567,7 @@ function handleDailyAction(action, data) {
     state.view = "cooking";
   }
   if (action === "life-analyze") { analyzeCookingRecipe(data.date); return true; }
+  if (action === "life-share-recipe") { shareRecipe(data.recipe); return true; }
   if (action === "life-share-cooked") { shareCooked(data.id); return true; }
   if (action === "life-video-at") { if (playVideoAt(Number(data.seconds) || 0)) return true; videoStartAt = { key: data.recipe, seconds: Number(data.seconds) || 0 }; }
   if (action === "life-video-close") { closeVideoDock(); return true; }
@@ -4889,8 +4890,12 @@ function renderRecipeDetail() {
   const edit = !isViewer();
   // いつも使うのは「献立に入れる」「料理モード」「保存」だけ。動画・定番フォルダ・記録・編集・削除は ⋯ の中へ（2026-10-28 のユーザーの判断）。
   const fLine = edit ? renderFolderLine(r) : "";
+  // 📤 送る（APP_MAP §87）。動画のあるレシピだけ。閲覧者は ⋯ がないので、ボタンの行に出す。
+  const shareBtn = (cls) => (youtubeVideoId(r.videoUrl) ? `<button type="button" class="${cls}" data-action="life-share-recipe" data-recipe="${escapeAttr(r.id)}">📤 このレシピを送る</button>` : "");
+  const shareNote = saved && youtubeVideoId(r.videoUrl) ? '<small class="share-note">メモや直した内容は送りません</small>' : "";
   const more = edit ? `<details class="plan-more detail-more"><summary aria-label="${escapeAttr(r.title)}のメニュー">⋯</summary><div class="plan-more-menu">
       ${r.videoUrl ? `<a class="text-button" href="${escapeAttr(r.videoUrl)}" target="_blank" rel="noreferrer">▶ 動画を開く</a>` : ""}
+      ${shareBtn("text-button")}${shareNote}
       ${fLine}
       ${saved ? `<button type="button" class="text-button" data-action="life-new-record" data-recipe="${escapeAttr(r.id)}">作った記録をつける</button><button type="button" class="text-button" data-action="edit-recipe" data-recipe="${escapeAttr(r.id)}">✏️ 編集する</button><button type="button" class="text-button danger" data-action="delete-recipe" data-recipe="${escapeAttr(r.id)}">このレシピを削除</button>` : ""}
     </div></details>` : "";
@@ -4900,7 +4905,7 @@ function renderRecipeDetail() {
     ? `<div class="detail-actions detail-actions-main"><button type="button" class="primary-button detail-place" data-action="life-extra-add" data-recipe="${escapeAttr(r.id)}">🛒 買い物に足す（もう一品）</button>${cookable ? `<button type="button" class="secondary-button" data-cook-mode="open">🍳 料理モード</button>` : ""}</div>`
     : edit
     ? `<div class="detail-actions detail-actions-main"><button type="button" class="primary-button detail-place" data-action="life-place-open" data-recipe="${escapeAttr(r.id)}">🗓 献立に入れる</button>${cookable ? `<button type="button" class="secondary-button" data-cook-mode="open">🍳 料理モード</button>` : ""}${saved ? "" : `<button type="button" class="secondary-button" data-action="life-save-starter" data-recipe="${escapeAttr(r.id)}">🤍 保存</button>`}</div>`
-    : `<div class="detail-actions">${requestButton(r)}${r.videoUrl ? `<a class="secondary-button link-button" href="${escapeAttr(r.videoUrl)}" target="_blank" rel="noreferrer">▶ 動画を開く</a>` : ""}</div>`;
+    : `<div class="detail-actions">${requestButton(r)}${r.videoUrl ? `<a class="secondary-button link-button" href="${escapeAttr(r.videoUrl)}" target="_blank" rel="noreferrer">▶ 動画を開く</a>` : ""}${shareBtn("secondary-button")}</div>`;
   const pLine = renderParentLine(r);
   // 最初から入っている料理（動画なし）は、同じ料理名の動画レシピがあれば、そちらへ誘う（2026-11-14 のユーザーの判断「動画ありを推し気味で」。APP_MAP §69）。
   const videoWays = !r.videoUrl && r.dish && /^starter-/.test(r.starterId || r.id) ? parentChildren(parentKeyOf(r)).filter((x) => x.videoUrl).length : 0;
