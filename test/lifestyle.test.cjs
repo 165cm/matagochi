@@ -1924,11 +1924,12 @@ test("sharing a recipe sends only the common recipe link; missing ones send the 
   run('for(const [id,v] of [["a","abcdefghij1"],["b","abcdefghij2"],["c","abcdefghij3"]]) state.recipes.push({id,title:"料理"+id,author:"作り手",note:"ひみつのメモ",videoUrl:"https://www.youtube.com/watch?v="+v,ingredients:[],steps:[]})');
   await run('shareRecipe("a")'); await run('shareRecipe("a")');
   assert.equal(run("calls"), 1);
-  assert.equal(run("sent[0].url"), "https://example.com/matagochi/?recipe=abcdefghij1&openExternalBrowser=1");
+  assert.ok(run("sent[0].text").endsWith("\nhttps://example.com/matagochi/?recipe=abcdefghij1&openExternalBrowser=1"), "the link is inside the text");
+  assert.equal(run("sent[0].url"), undefined, "not sent twice");
   assert.ok(run("sent[0].text").includes("もとの料理名") && run("sent[0].text").includes("もとの作り手") && !run("JSON.stringify(sent)").includes("料理a"));
   assert.ok(!run("JSON.stringify(sent)").includes("ひみつ"));
   run("status=404"); await run('shareRecipe("b")');
-  assert.equal(run("sent[2].url"), "https://www.youtube.com/watch?v=abcdefghij2");
+  assert.ok(run("sent[2].text").endsWith("\nhttps://www.youtube.com/watch?v=abcdefghij2"));
   assert.ok(!run("sent[2].text").includes("料理b"), "an edited name never goes out");
   run("status=0"); await run('shareRecipe("c")');
   assert.equal(run("sent.length"), 3);

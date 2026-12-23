@@ -744,10 +744,12 @@ async function shareRecipe(recipeId) {
   // openExternalBrowser=1：LINE の中の画面ではなく、いつものブラウザで開く（LINE の中で始めると、次に開いた時に設定が見つからない）。
   const url = open ? `${location.origin}${location.pathname}?recipe=${videoId}&openExternalBrowser=1` : `https://www.youtube.com/watch?v=${videoId}`;
   const text = `🍳 ${open?.title ? `「${open.title}」` : "この料理、どう？"}${open?.author ? `\n動画：${open.author}さん` : ""}${open ? "\n材料と作り方はこちら（登録なしで見られます）" : ""}`;
+  // LINE や共有シートの「コピー」は url の欄を落とすことがあるので、リンクは文章の中に入れる（household.js shareMessage と同じ）。
+  const message = `${text}\n${url}`;
   try {
-    if (navigator.share) { await navigator.share({ text, url }); countShare(); return; }
+    if (navigator.share) { await navigator.share({ text: message }); countShare(); return; }
   } catch (error) { if (error?.name === "AbortError") return; }
-  try { await navigator.clipboard.writeText(`${text}\n${url}`); countShare(); showToast(`📋 ${open ? "レシピ" : "動画"}のリンクをコピーしました。LINEなどに貼ってください`); }
+  try { await navigator.clipboard.writeText(message); countShare(); showToast(`📋 ${open ? "レシピ" : "動画"}のリンクをコピーしました。LINEなどに貼ってください`); }
   catch { showToast("もう一度「送る」を押してください"); }
 }
 async function shareCooked(evaluationId) {
