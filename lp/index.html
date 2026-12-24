@@ -286,8 +286,8 @@
                 <p>「🐟 魚料理3品のうち2品が『また食べたい』。蒸し料理を増やしますか？」と実際の記録から提案。</p>
               </details>
               <details class="tap-check">
-                <summary>🛡 <b>食べられないものは厳格に除外</b></summary>
-                <p>原材料の印がなくても材料名（豚こま→肉、鮭→魚、しょうゆ→小麦など）から推測して外し、候補不足でも勝手にゆるめません。</p>
+                <summary>🛡 <b>食べられないものは、おすすめしない</b></summary>
+                <p>原材料の印がなくても材料名（豚こま→肉、鮭→魚、しょうゆ→小麦など）から推測して自動のおすすめから外し、候補不足でも勝手にゆるめません。自分で選んだ料理に見つかった時は、⚠️ でお知らせします。</p>
               </details>
             </div>
           </div>
@@ -390,7 +390,7 @@
                 <strong>残り食材＆1タップ緩和</strong>
               </summary>
               <p>家に残った食材を選んで未確定の日だけ組み直し。条件が厳しい時は「平日15分→20分（＋3品）」のように増える品数をボタンで表示します。</p>
-              <p class="hand promise-note">アレルギーや苦手は絶対に広げません。</p>
+              <p class="hand promise-note">アレルギーや苦手の条件は、ゆるめません。</p>
             </details>
           </div>
         </div>
@@ -476,11 +476,12 @@
         </div>
       </section>
 
-      <!-- 年内無料と、そのあとの予定 -->
+      <!-- ベータ版は無料と、そのあとの予定 -->
       <section class="trust" id="pricing">
         <div class="container">
           <p class="kicker center">ベータ版のご案内</p>
-          <h2 class="center">2026年12月31日まで、<span class="marker nobr">ぜんぶ無料。</span></h2>
+          <h2 class="center">ベータ版のあいだは、<span class="marker nobr">ぜんぶ無料。</span></h2>
+          <p class="center">有料のプランを始める前に、<span class="nobr">必ずお知らせします。</span></p>
           <div class="trust-grid">
             <details class="tap-card">
               <summary>
@@ -488,20 +489,20 @@
                 <strong>ご意見で正式版3か月無料</strong>
               </summary>
               <p class="hand promise-note">招待コードをプレゼント</p>
-              <p>開発期間中はすべての機能が無料。さらにアプリから改善の意見を送ってくれた方に、正式版で使える「リピごちプラス 3か月無料」招待コードをお贈りします。</p>
+              <p>ベータ版のあいだは、すべての機能が無料。さらにアプリから改善の意見を送ってくれた方に、正式版で使える「リピごちプラス 3か月無料」招待コードをお贈りします。</p>
             </details>
             <details class="tap-card">
               <summary>
                 <span class="promise-icon" aria-hidden="true">📦</span>
                 <strong>育てた記録は、ずっと残る</strong>
               </summary>
-              <p class="hand promise-note">開発期間中の記録もそのまま</p>
-              <p>開発期間に育てた定番・図鑑・ごはん方針・食事の記録は、期間が終わっても消えません。無料のままでも、見る・もう一度使う・書き出すことができます。</p>
+              <p class="hand promise-note">ベータ版の記録もそのまま</p>
+              <p>ベータ版で育てた定番・図鑑・ごはん方針・食事の記録は、正式版になっても消えません。無料のままでも、見る・もう一度使う・書き出すことができます。</p>
             </details>
           </div>
 
           <div class="plus-card" id="plus">
-            <p class="plus-kicker">開発期間のあとの予定</p>
+            <p class="plus-kicker">正式版での予定</p>
             <div class="plus-summary-row">
               <h3 class="plus-title">リピごち<span class="plus-mark">プラス</span></h3>
               <p class="plus-price"><b>4週 600円</b><small>（税込・予定）</small></p>
@@ -509,11 +510,12 @@
             <p class="plus-catch hand">次の買い物まで、まとめておまかせ。</p>
             <details class="more-fold plus-fold">
               <summary>正式版のプラン内容を見る</summary>
-              <p class="small muted plus-sub">使い切れずに捨てる食材が、週に1つ減れば元がとれます。</p>
+              <p class="small muted plus-sub">毎晩の「今日なに作ろう？」を、週1回に。</p>
               <ul class="plus-list">
                 <li>🗓 3日／3日＋3日／5日／1週間分の献立を、まとめて決める</li>
                 <li>🛒 まとめ買いの買い物リストを1本に</li>
                 <li>🧺 食材を使い回せる組み合わせ</li>
+                <li>🧂 ボタンひとつで、調味料を控えめにした減塩版に</li>
               </ul>
               <ul class="plus-promise small">
                 <li>正式版もまずは2週間の無料お試しつき（カード登録不要・自動課金なし）</li>
@@ -550,7 +552,7 @@
             <div class="faq-more-list">
               <details>
                 <summary>アレルギーや苦手な食材があっても大丈夫？</summary>
-                <p>食べられない食材（アレルギー11品＋自由記入）と苦手な食材を設定すると、献立の候補から除外します。レシピに原材料の印がなくても材料名（豚こま→肉、鮭→魚、しょうゆ→小麦など）から推測して外し、候補が少ない時でも自動で条件をゆるめることはありません。ただし安全を保証するものではないため、調理時や市販品の原材料表示は必ずご自身でもご確認ください。</p>
+                <p>食べられない食材（アレルギー11品＋自由記入）と苦手な食材を設定すると、自動でおすすめする献立から外します。レシピに原材料の印がなくても材料名（豚こま→肉、鮭→魚、しょうゆ→小麦など）から推測して外し、候補が少ない時でも自動で条件をゆるめることはありません。自分で選んだ料理は、含まれていても献立に入れられるので、見つかった時は ⚠️ でお知らせします。ただし安全を保証するものではないため、調理時や市販品の原材料表示は必ずご自身でもご確認ください。</p>
               </details>
               <details>
                 <summary>ふたり以上の家族でも使えますか？</summary>
