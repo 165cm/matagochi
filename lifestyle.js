@@ -456,13 +456,13 @@
     const inferred = p.restrictions.length ? suggestPlanning(recipe).contains : [];
     const blocked = p.restrictions.find((x) => [...searchable, ...inferred].some((n) => matches(n, x)))
       || p.dislikes.find((x) => searchable.some((n) => matches(n, x)));
-    if (blocked) return { ok: false, reason: "避けたい食材を含みます" };
+    if (blocked) return { ok: false, food: true, blocked, reason: "避けたい食材を含みます" };
     if (
       p.restrictions.length &&
       (!meta?.ingredientsVerified ||
         p.restrictions.some((x) => !restrictionOptions.includes(x)))
     )
-      return { ok: false, reason: "食材制限との照合に確認が必要です" };
+      return { ok: false, food: true, reason: "食材制限との照合に確認が必要です" };
     if (meta?.equipment?.some((x) => p.equipment[x] === "none"))
       return { ok: false, reason: "持っていない器具が必要です" };
     if (meta?.tasks?.some((x) => p.avoidTasks.includes(x)))
@@ -522,6 +522,20 @@
       needsReview: !knownEquipment || !meta?.ingredientsVerified,
       challenge,
       skillNeed: need,
+    };
+  }
+  // 自分で選んだ料理を入れる時の知らせ（止めない。2026-12-24 のユーザーの判断「条件はオススメ用。自分で選んだレシピは自由に」。APP_MAP §37）。
+  // food：食べられないもの・苦手（目立たせる）／kitchen：器具・避けたい作業／time：その日の時間の目安を超える。分からないだけの条件は出さない。
+  function cautions(recipe, p, date) {
+    const f = fit(recipe, p, date), meta = recipe.planning || {};
+    const weekend = [0, 6].includes(new Date(date + "T12:00:00").getDay());
+    const limit = weekend ? p.weekendMinutes : p.weekdayMinutes;
+    const tools = (meta.equipment || []).filter((x) => p.equipment[x] === "none");
+    const tasks = (meta.tasks || []).filter((x) => p.avoidTasks.includes(x));
+    return {
+      food: !f.food ? "" : f.blocked ? `避けたい食材（${f.blocked}）を含みます` : `食べられない物（${p.restrictions.join("・")}）が入っていないか、材料を確かめてください`,
+      kitchen: [tools.length ? `持っていない器具：${tools.join("・")}` : "", tasks.length ? `避けたい作業：${tasks.join("・")}` : ""].filter(Boolean).join("／"),
+      time: limit && meta.minutes > limit ? `約${meta.minutes}分かかります（この日の目安は${limit}分）` : "",
     };
   }
   // 条件で候補が足りない時の緩和の提案：どの条件（時間・スキルなど）を少し広げれば、何品増えるかを数える。
@@ -1079,7 +1093,7 @@
       // 自分で決めた一皿（URLから入れた・選んだ料理）は、条件に合わなくてもその日に入れる。
       const forcedRecipe = overrides[date] && !candidates.some((x) => x.recipe.id === overrides[date]) ? recipes.find((r) => r.id === overrides[date]) : null;
       const forced = forcedRecipe
-        ? { recipe: forcedRecipe, ok: true, forced: true, warn: fit(forcedRecipe, p, date).reason === "避けたい食材を含みます" ? "⚠ 避けたい食材あり" : "", score: 0, reasons: [], rotation: rotation(forcedRecipe, date, timeline, between),
+        ? { recipe: forcedRecipe, ok: true, forced: true, warn: ((f) => (f.blocked ? "⚠ 避けたい食材あり" : f.food ? "⚠ 食べられない物がないか確認" : ""))(fit(forcedRecipe, p, date)), score: 0, reasons: [], rotation: rotation(forcedRecipe, date, timeline, between),
             repeat: repeatFit(forcedRecipe, date, timeline, between, cyclesOf(forcedRecipe)), request: requestOf(forcedRecipe), fresh: freshness(forcedRecipe), season: season(forcedRecipe, date),
             useUp: useUpFit(forcedRecipe, meals.filter((m) => m.date !== date && sameRound(date, m.date))) }
         : null;
@@ -2289,6 +2303,7 @@
     widenHints,
     key,
     fit,
+    cautions,
     freshness,
     useUpKeys,
     useUpFit,

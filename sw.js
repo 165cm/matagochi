@@ -1,5 +1,5 @@
-const CACHE_NAME = "ripigochi-v270";
-const APP_VERSION = "20261224-recipe-share";
+const CACHE_NAME = "ripigochi-v271";
+const APP_VERSION = "20261224-place-any";
 const CORE_ASSETS = [
   "./assets/dish-picks/shogayaki.webp",
   "./assets/dish-picks/karaage.webp",
