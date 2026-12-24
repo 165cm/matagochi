@@ -2430,7 +2430,7 @@ function renderRecordFacts(d, r) {
   const again = !isViewer() && !d.isNew && allDinnerRecipes().some((x) => x.id === r.id) ? dailyButton("life-replan", "🔁 もう一度、献立に入れる", `data-recipe="${escapeAttr(r.id)}"`) : "";
   return facts.length || video || again ? `<div class="record-facts">${facts.length ? `<p class="small">${facts.map((f) => escapeHtml(f)).join("<br>")}</p>` : ""}<div class="record-links">${video}${again}</div></div>` : "";
 }
-// もう一度、献立に入れる：まだ決めていない、いちばん近い日（条件に合う日だけ）の下書きに入れる。決めた日は置き換えない。
+// もう一度、献立に入れる：まだ決めていない、いちばん近い日の下書きに入れる。条件に合う日を先に選び、なければ合わない日でも入れる（本人が選んだ料理なので止めない）。決めた日は置き換えない。
 function replanRecipe(id) {
   const r = allDinnerRecipes().find((x) => x.id === id);
   if (!r) return "";
@@ -2442,7 +2442,8 @@ function replanRecipe(id) {
   const has = plan.find((d) => d.date >= today() && !d.off && d.slot?.status !== "off" && same(d.slot?.recipe || d.candidate?.recipe));
   if (has) return { date: has.date, already: true };
   // 本人がほかの料理を選んだ日（下書きの入れ替え）も置き換えない。
-  const day = plan.find((d) => d.date >= today() && !d.off && !d.prestart && !locks.has(d.date) && !state.planOverrides[d.date] && !(d.slot && ["confirmed", "cooked", "off"].includes(d.slot.status)) && Lifestyle.fit(r, p, d.date).ok);
+  const open = plan.filter((d) => d.date >= today() && !d.off && !d.prestart && !locks.has(d.date) && !state.planOverrides[d.date] && !(d.slot && ["confirmed", "cooked", "off"].includes(d.slot.status)));
+  const day = open.find((d) => Lifestyle.fit(r, p, d.date).ok) || open.find((d) => !Lifestyle.cautions(r, p, d.date).time) || open[0];
   if (!day) return "";
   const before = dailyShopping();
   state.planOverrides[day.date] = r.id;
@@ -3334,11 +3335,10 @@ function handleDailyAction(action, data) {
       const day = open.find((d) => !state.planOverrides[d.date] && Lifestyle.fit(recipe, prof, d.date).ok);
       if (day) state.planOverrides[day.date] = recipe.id;
       else if (recipe === shared) {
-        // 「この料理から」と本人が選んだので、時間・難しさが条件とずれる、または分からないだけなら入れる。食べられない物・器具・避けたい作業は守る。
-        const eased = { ...prof, weekdayMinutes: null, weekendMinutes: null, skill: "any" };
-        const first = recipe.mealType === "dinner" && open.find((d) => { const f = Lifestyle.fit(recipe, eased, d.date); return f.ok || f.needsReview; });
+        // 「この料理から」と本人が選んだので、時間・難しさ・器具・作業が条件とずれても入れる。ここは知らせを見て選ぶ画面がないので、食べられない物・苦手だけは入れずに保存（あとで本人が「献立に入れる」で入れられる）。
+        const first = recipe.mealType === "dinner" && open.find((d) => !Lifestyle.cautions(recipe, prof, d.date).food);
         if (first) confirmDaily({ date: first.date }, recipe);
-        else showToast(`「${recipe.title}」はレシピに保存してあります（食べられない物や器具などの条件で、献立には入れていません）`);
+        else showToast(`「${recipe.title}」はレシピに保存してあります（食べられない物・苦手な物の設定に合わないので、献立には入れていません）`);
       }
     }
     state.trialFrom = state.trialFrom || today();
@@ -3868,7 +3868,7 @@ function handleDailyAction(action, data) {
     const hit = replanRecipe(data.recipe);
     if (hit && !hit.already) trackDaily("meal_replanned");
     if (hit) { state.view = "plan"; showToast(`${formatDate(hit.date)}（${weekdayLabel(hit.date)}）の献立に${hit.already ? "もう入っています" : "入れました（まだ決定前の下書き）"}`); }
-    else showToast("入れられる日がありません（まだ決めていない日がない・条件に合わない）。献立タブで入れ替えもできます");
+    else showToast("入れられる日がありません（まだ決めていない日がありません）。献立タブで入れ替えもできます");
   }
   if (action === "life-edit-record") {
     const e = state.evaluations.find((e) => e.id === data.id);
@@ -4091,10 +4091,9 @@ function capturePlanningFields() {
   }
 }
 function conditionWarning(recipe, date) {
-  const fit = Lifestyle.fit(recipe, dailyProfile(), date);
-  return fit.ok
-    ? ""
-    : `<p class="notice">今の条件と合わない可能性があります：${escapeHtml(fit.reason)}。確定済みの料理は保持しています。必要なら入れ替えてください。</p>`;
+  // 決めた料理に出すのは、食べられないもの・苦手だけ（時間・器具などは「おすすめ」のための条件。2026-12-24）。
+  const { food } = Lifestyle.cautions(recipe, dailyProfile(), date);
+  return food ? `<p class="notice">⚠️ ${escapeHtml(food)}。必要なら入れ替えてください。</p>` : "";
 }
 function trackDaily(name, detail = {}) {
   state.experienceEvents = [
@@ -5111,6 +5110,7 @@ function renderSourceNote(r, canEdit, date = "") {
 }
 // ----- 🗓 献立に入れる（レシピの画面から・2026-10-28 のユーザーの判断） -----
 // これからの献立の日（作らない日・作った日・始まる前の日は除く）を並べ、選んだ日の料理と入れかえる。決めた日は決めた料理のまま入れかえる。
+// 時間・器具・食べられないものなどの条件は「おすすめ」を選ぶためのもの。自分で選んだ料理は止めず、知らせるだけ（2026-12-24 のユーザーの判断）。
 let placeRecipeId = "";
 function placeDays() {
   return dailyPlan().filter((d) => d.date >= today() && !d.off && !d.prestart && !(d.slot && ["cooked", "off"].includes(d.slot.status)));
@@ -5121,18 +5121,19 @@ function renderPlaceSheet(r) {
   const p = dailyProfile();
   const rows = placeDays().map((d) => {
     const cur = d.slot?.recipe || d.candidate?.recipe;
-    const fit = Lifestyle.fit(r, p, d.date);
+    const time = Lifestyle.cautions(r, p, d.date).time;
     const decided = d.slot?.status === "confirmed";
     const day = `${d.date === today() ? "今夜 " : ""}${formatDate(d.date)}（${"日月火水木金土"[new Date(`${d.date}T12:00:00`).getDay()]}）`;
     if (sameRecipe(cur, r)) return `<div class="place-day is-same"><span>${escapeHtml(day)}<small>この料理です</small></span></div>`;
     // 決めた日の、もう買った材料のうち、この料理では使わないもの（入れかえたあと、買い物タブでも知らせる）。
     const unused = decided ? swapBoughtItems(d.date).filter((x) => !usesNames(r, [x]).length) : [];
     const now = cur ? `いまの予定：${cur.title}（${decided ? "決定済み" : "候補"}）` : "まだ決まっていない";
-    if (!fit.ok) return `<div class="place-day is-off"><span>${escapeHtml(day)}<small>${escapeHtml(fit.reason || "この日の条件に合いません")}</small></span></div>`;
-    return `<button type="button" class="place-day" data-action="life-place" data-recipe="${escapeAttr(r.id)}" data-date="${d.date}"><span>${escapeHtml(day)}<small>${escapeHtml(now)}</small>${unused.length ? `<small class="place-unused">🧺 買った${escapeHtml(namesOf(unused))}は、この料理では使いません</small>` : ""}</span><b>${cur ? "入れかえ" : "入れる"}</b></button>`;
+    return `<button type="button" class="place-day" data-action="life-place" data-recipe="${escapeAttr(r.id)}" data-date="${d.date}"><span>${escapeHtml(day)}<small>${escapeHtml(now)}</small>${time ? `<small>⏱ ${escapeHtml(time)}</small>` : ""}${unused.length ? `<small class="place-unused">🧺 買った${escapeHtml(namesOf(unused))}は、この料理では使いません</small>` : ""}</span><b>${cur ? "入れかえ" : "入れる"}</b></button>`;
   }).join("");
+  const care = Lifestyle.cautions(r, p, today());
   return `<div class="place-sheet" role="dialog" aria-modal="true" aria-labelledby="place-title"><button type="button" class="place-dim" data-action="life-place-close" aria-label="閉じる"></button><div class="place-card">
     <h3 id="place-title">「${escapeHtml(r.title)}」を、いつ？</h3>
+    ${care.food ? `<p class="notice place-care">⚠️ ${escapeHtml(care.food)}</p>` : ""}${care.kitchen ? `<p class="muted small">🍳 ${escapeHtml(care.kitchen)}</p>` : ""}
     ${rows ? `<p class="muted small">選んだ日の料理と入れかわります</p><div class="place-days">${rows}</div>` : `<p class="small">これからの献立がまだありません。献立タブで献立を作ると、ここから入れられます。</p>`}
     ${renderPlaceExtra(r)}
     <button type="button" class="text-button full-button" data-action="life-place-close">閉じる</button>
@@ -5147,7 +5148,7 @@ function renderPlaceExtra(r) {
 }
 function placeFromRecipe(id, date) {
   const r = detailRecipe();
-  if (!r || r.id !== id || !placeDays().some((d) => d.date === date) || !Lifestyle.fit(r, dailyProfile(), date).ok) return false;
+  if (!r || r.id !== id || !placeDays().some((d) => d.date === date)) return false;
   // 献立の候補にない料理（おすすめを隠している時など）は、自分のレシピに保存してから入れる。
   const inPlan = allDinnerRecipes().some((x) => x.id === r.id);
   const recipe = inPlan ? r : r.curated ? saveOwnRecipe(r) : null;

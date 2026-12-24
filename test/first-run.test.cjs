@@ -420,6 +420,7 @@ test("届いた料理は、時間が長い・分からないだけなら最初�
   };
   assert.ok(start('linkedRecipe.planning={...linkedRecipe.planning,minutes:90}', []).planned);
   assert.ok(start('linkedRecipe.planning={...linkedRecipe.planning,minutes:null}', []).planned);
+  assert.ok(start('linkedRecipe.planning={...linkedRecipe.planning,equipment:["オーブン"]}; const pd=profileDraft; profileDraft=()=>{const d=pd();d.equipment={...d.equipment,オーブン:"none"};return d}', []).planned, "missing equipment does not block");
   const no = start('linkedRecipe.planning={...linkedRecipe.planning,minutes:90}; linkedRecipe.ingredients=[{name:"卵",amount:"2個"}]', ["卵"]);
   assert.equal(no.planned, false);
   assert.ok(no.run('toasts.some((t)=>t.includes("献立には入れていません"))'));

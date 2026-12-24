@@ -77,19 +77,63 @@ test("with the starter dishes hidden, a starter is saved first and then placed",
   assert.equal(run("detailRecipe().id"), own, "the screen follows the saved copy");
 });
 
-test("a day the dish does not fit (e.g. too long for the weekday time) cannot be chosen", () => {
+// 2026-12-24 のユーザーの判断：条件はおすすめ用。自分で選んだレシピは、どの条件に合わなくても入れられる（知らせるだけ）。
+const LONG = '{ id: "own-roast", title: "丸鶏のローストチキン", mealType: "dinner", ingredients: [{ name: "丸鶏", amount: "1羽" }], steps: ["オーブンで焼く"], planning: { minutes: 90, equipment: ["オーブン"], tasks: ["肉を切る"], easy: false, ingredientsVerified: true, conditionsConfirmed: true } }';
+const openPlace = (run) => run('handleDailyAction("life-recipe-open",{recipe:"own-roast"}); handleDailyAction("life-place-open",{recipe:"own-roast"}); renderRecipeDetail()');
+
+test("a dish that misses the time, equipment and task conditions can still be placed, with a note", () => {
   const run = app();
-  run("state.foodProfile = Lifestyle.profile({ servings: 2, completed: true, weekdayMinutes: 5, weekendMinutes: 10 })");
-  const id = run("Lifestyle.curated.find((r) => (r.planning?.minutes || 0) > 10).id");
-  const date = run("placeDays()[0]?.date || ''");
-  if (!date) return;
-  run(`handleDailyAction("life-recipe-open",{recipe:${JSON.stringify(id)}}); handleDailyAction("life-place-open",{recipe:${JSON.stringify(id)}})`);
-  const html = run("renderRecipeDetail()");
-  assert.ok(!html.includes(`data-action="life-place" data-recipe="${id}" data-date="${date}"`));
-  assert.ok(html.includes("place-day is-off"));
-  const before = shown(run, date);
-  run(`handleDailyAction("life-place",{recipe:${JSON.stringify(id)},date:"${date}"})`);
-  assert.equal(shown(run, date), before, "nothing changes");
+  run(`state.foodProfile = Lifestyle.profile({ servings: 2, completed: true, weekdayMinutes: 15, weekendMinutes: 15, skill: "easy", avoidTasks: ["肉を切る"], equipment: { オーブン: "none" } }); state.recipes.push(${LONG})`);
+  const dates = JSON.parse(run("JSON.stringify(placeDays().map((d) => d.date))"));
+  assert.ok(dates.length);
+  const html = openPlace(run);
+  for (const d of dates) assert.ok(html.includes(`data-action="life-place" data-recipe="own-roast" data-date="${d}"`), d);
+  assert.ok(html.includes("約90分かかります（この日の目安は15分）") && html.includes("持っていない器具：オーブン") && html.includes("避けたい作業：肉を切る"));
+  assert.ok(!html.includes("⚠️"), "no food warning");
+  // 決めていない日
+  run(`handleDailyAction("life-place",{recipe:"own-roast",date:"${dates[0]}"})`);
+  assert.equal(shown(run, dates[0]), "own-roast");
+  // そのまま決定でき、決めた後に時間・器具のことでは注意を出さない
+  run(`confirmDaily(dailyPlan().find((d) => d.date === "${dates[0]}"))`);
+  assert.equal(run(`state.mealSlots["${dates[0]}"].recipe.id`), "own-roast");
+  assert.equal(run(`conditionWarning(state.mealSlots["${dates[0]}"].recipe, "${dates[0]}")`), "");
+});
+
+test("a saved recipe with no known time can be placed on any day, without a guess about it", () => {
+  const run = app();
+  run('state.foodProfile = Lifestyle.profile({ servings: 2, completed: true, weekdayMinutes: 30, weekendMinutes: 30 }); state.recipes.push({ id: "own-roast", title: "丸鶏のローストチキン", mealType: "dinner", ingredients: [{ name: "丸鶏" }], steps: ["焼く"] })');
+  const date = run("placeDays()[0].date");
+  const html = openPlace(run);
+  assert.ok(html.includes(`data-recipe="own-roast" data-date="${date}"`) && !html.includes("かかります"));
+  run(`handleDailyAction("life-place",{recipe:"own-roast",date:"${date}"})`);
+  assert.equal(shown(run, date), "own-roast");
+});
+
+test("food someone cannot eat never blocks the choice, but is flagged before and after; auto suggestions still avoid it", () => {
+  const run = app();
+  run(`state.foodProfile = Lifestyle.profile({ servings: 2, completed: true, restrictions: ["肉"] }); state.recipes.push(${LONG})`);
+  const date = run("placeDays()[0].date");
+  assert.ok(!run("dailyPlan().some((d) => d.candidate?.recipe.id === 'own-roast')"), "not suggested");
+  assert.ok(openPlace(run).includes("⚠️ 避けたい食材（肉）を含みます"));
+  run(`handleDailyAction("life-place",{recipe:"own-roast",date:"${date}"})`);
+  assert.equal(shown(run, date), "own-roast");
+  assert.equal(run(`dailyPlan().find((d) => d.date === "${date}").candidate.warn`), "⚠ 避けたい食材あり");
+  run(`confirmDaily(dailyPlan().find((d) => d.date === "${date}"))`);
+  assert.ok(run(`conditionWarning(state.mealSlots["${date}"].recipe, "${date}")`).includes("避けたい食材（肉）"));
+  // 照合できていないレシピ（原材料を確かめていない）も、入れられて、確かめるよう知らせる
+  run('state.foodProfile = Lifestyle.profile({ servings: 2, completed: true, restrictions: ["えび"] }); state.recipes.find((r) => r.id === "own-roast").planning.ingredientsVerified = false');
+  assert.ok(openPlace(run).includes("食べられない物（えび）が入っていないか、材料を確かめてください"));
+});
+
+test("もう一度、献立に入れる also ignores the conditions, taking a fitting day first", () => {
+  const run = app();
+  run(`state.foodProfile = Lifestyle.profile({ servings: 2, completed: true, weekdayMinutes: 15, weekendMinutes: 15 }); state.recipes.push(${LONG})`);
+  const hit = JSON.parse(run('JSON.stringify(replanRecipe("own-roast"))'));
+  assert.equal(run(`state.planOverrides["${hit.date}"]`), "own-roast");
+  const other = app();
+  other(`state.foodProfile = Lifestyle.profile({ servings: 2, completed: true, weekdayMinutes: 15, weekendMinutes: 120 }); state.recipes.push(${LONG})`);
+  const day = JSON.parse(other('JSON.stringify(replanRecipe("own-roast"))')).date;
+  if (other("dailyPlan().some((d) => !d.off && !d.prestart && [0, 6].includes(new Date(d.date + 'T12:00:00').getDay()))")) assert.ok([0, 6].includes(new Date(day + "T12:00:00").getDay()), "the weekend has time for it");
 });
 
 test('直リンクのレシピを保存でき、詳細の表示で時刻解析しない', () => {

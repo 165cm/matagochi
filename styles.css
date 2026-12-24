@@ -4264,8 +4264,8 @@ button.tile-variants { justify-self: start; margin: 2px 0 0; padding: 1px 8px; b
 .place-day small { font-size: 12px; font-weight: 400; color: var(--muted); }
 .place-day .place-unused { color: var(--sage-dark); }
 .place-day b { flex: none; color: var(--tomato); font-size: 13px; }
-.place-day.is-same, .place-day.is-off { cursor: default; background: var(--surface-soft); }
-.place-day.is-off span { color: var(--muted); }
+.place-day.is-same { cursor: default; background: var(--surface-soft); }
+.place-care { margin: 8px 0; }
 
 /* レシピタブ（2026-10-28 の整理：案①②）。タブ2つ・気分のボタン1行・好きな料理から・写真の一覧。 */
 .recipe-tabs { display: flex; margin: 10px 0; padding: 4px; border-radius: 999px; background: var(--surface-soft); }
