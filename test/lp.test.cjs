@@ -138,7 +138,11 @@ test("LP order (2026-12-20): how to use → changes → taste → month → deta
   assert.match(html, /今日は疲れた/);
   assert.match(html, /月の食卓/);
   assert.equal((html.match(/data-example="/g) || []).length, 3);
-  assert.equal((html.match(/2026年12月31日/g) || []).length, 1);
+  // 無料の案内に期日を書かない（2026-12-25 のユーザーの判断。期日が過ぎると終わったサービスに見える）。
+  const root = path.join(__dirname, "..");
+  for (const f of ["lp/index.html", "index.html", "m/index.html", "plus.js"]) assert.doesNotMatch(fs.readFileSync(path.join(root, f), "utf8"), /2026年(12月31日|内|末)|ogp-202611/, f);
+  assert.match(html, /ベータ版のあいだは、[\s\S]{0,40}ぜんぶ無料。[\s\S]{0,80}必ずお知らせします。/);
+  assert.doesNotMatch(html, /元がとれ|厳格に除外|絶対に広げ/);
   // 使い方：絵 → タブ → 文字（タブは絵と文字の間）
   assert.ok(at('class="steps-figs"') < at('class="step-tabs"') && at('class="step-tabs"') < at('id="step-panel-1"'));
   // くわしい機能は、閉じたアコーディオンの中（開いたままにしない）
