@@ -74,3 +74,19 @@ test('sharing: counts how often recipes were sent and how many devices started f
   await store.put('usage/2026-12-02', { users: { b: { n: 1, e: { recipe_shared: 1 } } } });
   assert.deepEqual((await book.report('2026-12-01', '2026-12-13')).share, { sent: 3, joined: 1 });
 });
+
+test('landing page: counts devices that started, per button; unknown buttons are dropped', async () => {
+  const store = createMemorySyncStore();
+  const book = createUsageBook(store, { now: () => Date.parse('2026-12-26T03:00:00Z') });
+  await book.record({ anon: 'aaaaaaaa1', day: '2026-12-26', n: 0, events: { lp_start_hero: 1 } });
+  await book.record({ anon: 'aaaaaaaa1', day: '2026-12-26', n: 0, events: { lp_start_hero: 1, meal_cooked: 1 } });
+  await book.record({ anon: 'bbbbbbbb2', day: '2026-12-26', n: 0, events: { lp_start_skill: 1 } });
+  await book.record({ anon: 'cccccccc3', day: '2026-12-26', n: 0, events: { lp_start_unknown: 1 } });
+  await book.record({ anon: 'dddddddd4', day: '2026-12-26', n: 5, events: { meal_cooked: 1 } });
+  const { lp } = await book.report('2026-12-26', '2026-12-26');
+  assert.equal(lp.started, 2);
+  assert.equal(lp.newDevices, 3);
+  assert.equal(lp.buttons.hero, 1);
+  assert.equal(lp.buttons.skill, 1);
+  assert.equal(lp.buttons.final, 0);
+});

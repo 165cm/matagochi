@@ -425,3 +425,25 @@ test("届いた料理は、時間が長い・分からないだけなら最初�
   assert.equal(no.planned, false);
   assert.ok(no.run('toasts.some((t)=>t.includes("献立には入れていません"))'));
 });
+
+// 🏠 紹介ページのどのボタンから始めたか（APP_MAP §61）
+test("紹介ページのボタンは、初回設定を終えた時に1回だけ数える。使っている人・知らない名前は数えない", () => {
+  const finish = 'handleDailyAction("life-quick",{}); for (let i = 0; i < 9 && !state.onboarded; i++) handleDailyAction("life-quick-next",{}); if (!state.onboarded) handleDailyAction("life-finish",{})';
+  const lpEvents = (run) => JSON.parse(run('JSON.stringify((state.experienceEvents||[]).map((e)=>e.name).filter((n)=>n.startsWith("lp_start_")))'));
+  const note = (run, value) => run(`noteLpStart({ get: () => ${JSON.stringify(value)} })`);
+  let run = app();
+  note(run, "hero"); note(run, "sticky"); note(run, "<b>");
+  assert.deepEqual(lpEvents(run), [], "nothing is counted before starting");
+  run(finish);
+  assert.deepEqual(lpEvents(run), ["lp_start_sticky"], "the last button pressed");
+  assert.equal(run("usageSummary().events.lp_start_sticky"), 1);
+  assert.equal(run("state.lpStart"), undefined);
+  note(run, "hero");
+  assert.equal(run("state.lpStart"), undefined, "people already using the app");
+  // 届いたレシピから始めた人は、そちらだけで数える
+  run = app();
+  note(run, "hero"); visit(run);
+  run('handleDailyAction("life-shared-start",{}); for (let i = 0; i < 9 && !state.onboarded; i++) handleDailyAction("life-quick-next",{}); if (!state.onboarded) handleDailyAction("life-finish",{})');
+  assert.deepEqual(lpEvents(run), []);
+  assert.equal(run("state.lpStart"), undefined);
+});

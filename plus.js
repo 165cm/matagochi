@@ -417,7 +417,16 @@ function handleFeedbackAction(action, data) {
 }
 
 // ── 使われ方の集計（個人・家庭を特定しない）。端末ごとのランダムな番号で、その日に起きたことの回数だけを送る。設定で止められる。
-const USAGE_EVENTS = ["plan_confirmed", "plan_days", "plan_swapped", "plan_url_inserted", "meal_cooked", "meal_rated", "meal_skipped", "cooking_opened", "recipe_saved", "playlist_imported", "shopping_completed", "push_on", "feedback_sent", "objection_sent", "paywall_view", "plus_view", "plus_intent", "trial_started", "free_pick", "talk_started", "talk_followup", "talk_fixed", "talk_saved", "meal_replanned", "swap_opened", "swap_removed", "swap_undo", "swap_more", "swap_closed", "pass_asked", "recipe_shared", "shared_joined"];
+// 紹介ページ（LP）のどのボタンから始めたか（APP_MAP §61）。ボタンを足す時は api/src/usage.js の LP_BUTTONS も。
+const LP_BUTTONS = ["header", "review", "hero", "steps", "skill", "type", "final", "sticky", "waitlist", "footer"];
+// 開いた時は端末に覚えるだけ（送らない）。初回設定を終えた時に、最後に押したボタンを1回だけ数える。
+function noteLpStart(params) {
+  const button = params.get("lp");
+  if (state.onboarded || !LP_BUTTONS.includes(button)) return;
+  state.lpStart = button;
+  saveState({ scheduleSync: false });
+}
+const USAGE_EVENTS = ["plan_confirmed", "plan_days", "plan_swapped", "plan_url_inserted", "meal_cooked", "meal_rated", "meal_skipped", "cooking_opened", "recipe_saved", "playlist_imported", "shopping_completed", "push_on", "feedback_sent", "objection_sent", "paywall_view", "plus_view", "plus_intent", "trial_started", "free_pick", "talk_started", "talk_followup", "talk_fixed", "talk_saved", "meal_replanned", "swap_opened", "swap_removed", "swap_undo", "swap_more", "swap_closed", "pass_asked", "recipe_shared", "shared_joined", ...LP_BUTTONS.map((x) => `lp_start_${x}`)];
 const usageOn = () => { try { return localStorage.getItem("ripigochi-usage") !== "off"; } catch { return false; } };
 function anonId() {
   try {

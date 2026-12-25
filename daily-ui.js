@@ -3307,6 +3307,8 @@ function handleDailyAction(action, data) {
     const shared = !state.onboarded && state.recipes.find((r) => r.id === state.sharedStart);
     delete state.sharedStart;
     if (shared) trackDaily("shared_joined");
+    else if (!state.onboarded && state.lpStart) trackDaily(`lp_start_${state.lpStart}`);
+    delete state.lpStart;
     const chosen = [...(shared ? [shared] : []), ...finishFunnelPicks(), ...(funnelDemo.result ? [funnelDemo.result] : [])];
     trackDaily("profile_completed");
     const p = Lifestyle.profile(profileDraft());
