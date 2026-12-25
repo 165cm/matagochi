@@ -9,11 +9,16 @@ const css = fs.readFileSync(path.join(lpDir, "styles.css"), "utf8");
 const waitlistJs = fs.readFileSync(path.join(lpDir, "waitlist.js"), "utf8");
 
 test("LP primary CTAs lead directly to the live beta app (../?start=quick)", () => {
-  assert.match(html, /data-cta="header"[^>]*href="\.\.\/\?start=quick"|href="\.\.\/\?start=quick"[^>]*data-cta="header"/);
-  assert.match(html, /href="\.\.\/\?start=quick"[^>]*data-cta="hero"/);
-  assert.match(html, /href="\.\.\/\?start=quick"[^>]*data-cta="steps"/);
-  assert.match(html, /href="\.\.\/\?start=quick"[^>]*data-cta="final"/);
-  assert.match(html, /href="\.\.\/\?start=quick"[^>]*data-cta="sticky"/);
+  for (const cta of ["header", "hero", "steps", "final", "sticky"]) assert.match(html, new RegExp(`href="\\.\\./\\?start=quick&amp;lp=${cta}"[^>]*data-cta="${cta}"`));
+});
+
+test("LP のボタンの名前は、アプリとサーバーの一覧と同じ（ずれると数えられない）", () => {
+  const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+  const list = (file) => JSON.parse(read(file).match(/const LP_BUTTONS = (\[[^\]]*\])/)[1]);
+  const used = [...html.matchAll(/&amp;lp=([\w-]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...used].sort(), [...list("plus.js")].sort());
+  assert.deepEqual(list("plus.js"), list("api/src/usage.js"));
+  assert.doesNotMatch(html, /href="\.\.\/\?(?:start|skill)=(?![^"]*&amp;lp=)/, "every link into the app says which button it is");
 });
 
 test("LP showcases the latest beta differentiators and 3-month free feedback perk", () => {
