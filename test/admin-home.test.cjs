@@ -8,8 +8,8 @@ const html = fs.readFileSync(path.join(__dirname, "..", "admin", "catalog.html")
 
 test("tabs are ordered by how often they are checked, the progress tab opens first, and the dish-name tab is merged into recipes", () => {
   const order = [...html.matchAll(/role="tab" id="tab-(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(order, ["home", "growth", "objections", "recipes", "seed", "adopt", "creators"]);
-  assert.match(html, /const TABS = \["home", "growth", "objections", "recipes", "seed", "adopt", "creators"\]/);
+  assert.deepEqual(order, ["home", "growth", "objections", "recipes", "seed", "adopt", "creators", "films"]);
+  assert.match(html, /const TABS = \["home", "growth", "objections", "recipes", "seed", "adopt", "creators", "films"\]/);
   assert.match(html, /id="tab-home" aria-controls="panel-home" aria-selected="true"/);
   assert.match(html, /<div id="panel-home" role="tabpanel" aria-labelledby="tab-home" style=/, "the progress panel is visible by default");
   assert.doesNotMatch(html, /panel-dishes|tab-dishes|showTab\("dishes"\)/);

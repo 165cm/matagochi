@@ -317,6 +317,12 @@
     .kpi small { white-space:normal; }
     #panel-home > details { padding:12px; }
   }
+  .film-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:20px; }
+  .film-grid video { width:100%; height:clamp(240px,52vh,540px); background:#162a26; border-radius:16px; }
+  #film-list { display:grid; gap:10px; align-content:start; }
+  #film-list button { text-align:left; white-space:normal; padding:15px; background:#faf8f2; color:#204d40; border:1px solid #dddcd4; }
+  #film-list button[aria-current] { background:#204d40; color:white; }
+  #film-list small { display:block; margin-top:6px; font-weight:400; }
 </style>
 </head>
 <body>
@@ -348,9 +354,27 @@
     <button type="button" role="tab" id="tab-seed" aria-controls="panel-seed" aria-selected="false">📥 集める</button>
     <button type="button" role="tab" id="tab-adopt" aria-controls="panel-adopt" aria-selected="false">📈 採用率</button>
     <button type="button" role="tab" id="tab-creators" aria-controls="panel-creators" aria-selected="false">🤝 投稿者</button>
+    <button type="button" role="tab" id="tab-films" aria-controls="panel-films" aria-selected="false">🎬 動画</button>
   </div>
 
   <!-- 対応が必要なものを先に、品ぞろえの詳細は折りたたむ。 -->
+  <div id="panel-films" role="tabpanel" aria-labelledby="tab-films" hidden>
+    <section>
+      <h2>動画ダッシュボード</h2>
+      <p class="meta">確認用・字幕のみ。動画のURLを知っている人は閲覧できます。SNSへの投稿は行いません。</p>
+      <div class="film-grid">
+        <div>
+          <video id="film-player" controls playsinline preload="metadata" aria-label="動画プレビュー"></video>
+          <div class="row">
+            <a id="film-download" class="link" download>MP4を保存</a>
+            <label><input type="checkbox" id="film-auto" checked> 順番に再生</label>
+          </div>
+          <p id="film-note" role="status" class="meta"></p>
+        </div>
+        <div id="film-list" aria-label="動画の一覧"></div>
+      </div>
+    </section>
+  </div>
   <div id="panel-home" role="tabpanel" aria-labelledby="tab-home" style="display:grid;gap:10px">
     <!-- ② いま確認すること（優先度の高い順に自動で並べる） -->
     <section aria-label="いま確認すること"><div class="head"><h2>いま確認すること</h2><span class="meta">間違いの報告は新着14日分</span></div><div id="todo" style="margin-top:8px"><p class="empty">合言葉を入れると表示します。</p></div></section>
@@ -1621,11 +1645,47 @@
   document.getElementById("obj-open-only").addEventListener("change", renderObjections);
   document.getElementById("obj-reload").addEventListener("click", () => loadObjections().catch((error) => { status.textContent = error.message; }));
   // ── タブ ──
-  const TABS = ["home", "growth", "objections", "recipes", "seed", "adopt", "creators"];
+  const films = [
+    ["01", "今夜から、リピごち", "LP解説 · 横 · 45秒"],
+    ["02", "手が汚れていても", "ショート · 縦 · 15秒"],
+    ["03", "保存した料理動画、何品作った？", "ショート · 縦 · 15秒"],
+    ["04", "「なんでもいいよ」の夜", "ショート · 縦 · 15秒"]
+  ];
+  const filmPlayer = byId("film-player");
+  const filmList = byId("film-list");
+  let currentFilm = -1;
+  function chooseFilm(index, play) {
+    currentFilm = index;
+    const [id, title] = films[index];
+    for (const button of filmList.children) button.removeAttribute("aria-current");
+    filmList.children[index].setAttribute("aria-current", "true");
+    filmPlayer.src = "videos/" + id + ".mp4";
+    filmPlayer.setAttribute("aria-label", title);
+    byId("film-download").href = filmPlayer.src;
+    byId("film-note").textContent = (index + 1) + " / " + films.length + "　" + title;
+    if (play) filmPlayer.play().catch(() => {
+      if (currentFilm === index && !filmPlayer.error) byId("film-note").textContent = "再生ボタンを押してください。";
+    });
+  }
+  films.forEach(([id, title, format], i) => {
+    const button = el("button", id + "　" + title);
+    button.type = "button";
+    button.append(el("small", format));
+    button.onclick = () => chooseFilm(i, true);
+    filmList.append(button);
+  });
+  filmPlayer.onended = () => {
+    if (byId("film-auto").checked && currentFilm + 1 < films.length && !byId("panel-films").hidden) chooseFilm(currentFilm + 1, true);
+  };
+  filmPlayer.onerror = () => { byId("film-note").textContent = "読み込めませんでした。一覧から選び直してください。"; };
+
+  const TABS = ["home", "growth", "objections", "recipes", "seed", "adopt", "creators", "films"];
   // 選択中のタブは次回も開く。検索条件は同じタブの中だけで復元。
   const TAB_KEY = "ripigochi-admin-tab-v3";
   function showTab(name, { save = true } = {}) {
     for (const t of TABS) { document.getElementById(`tab-${t}`).setAttribute("aria-selected", String(t === name)); document.getElementById(`panel-${t}`).hidden = t !== name; }
+    if (name === "films" && currentFilm < 0) chooseFilm(0, false);
+    if (name !== "films") filmPlayer.pause();
     const selected = byId("tab-" + name);
     for (const t of TABS) byId("tab-" + t).tabIndex = t === name ? 0 : -1;
     const nav = selected.parentElement;
