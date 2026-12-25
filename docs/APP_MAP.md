@@ -1943,3 +1943,11 @@ docs/FREE_PAID_BOUNDARY.md の「お試しは本人（アカウント）単位�
 ### 運営画面の動画ダッシュボード（2026-12-26）
 
 管理画面の「動画」タブで紹介ページ用の横動画、料理モード・YouTube・ふたりの食卓の縦動画を順に確認する。タブを開いた時に初めて動画を読み込み、再生開始後は「順番に再生」がオンなら次へ進み、最後で止まる。別タブへ移ると一時停止。選択中のMP4を保存できる。追加時は admin/videos に連番のMP4を置き、admin/catalog.html の films に追記する。GitHub Pages の公開素材なので非公開情報は置かない。SNSには投稿しない。
+
+### 紹介動画の差し替え（制作端末専用）
+
+scripts/promo.mjs は Gemini API の Gemini Omni 1.2 Flash を使う。運営画面・公開サイトに鍵を置かない。5秒・720pの冒頭4案とLPの料理・食卓の2案を用意。アプリ操作は実画面の録画のみ。生成映像を機能の動作証明として使わない。
+
+- Node.js 22以上で `node scripts/promo.mjs` は一覧、`node scripts/promo.mjs plan 02-open` は生成内容の確認。通信なし。
+- 費用を確認してから端末の環境変数 GEMINI_API_KEY を設定し、`node scripts/promo.mjs generate 02-open /tmp/hook.mp4` で1カットだけ有料生成。失敗時も自動再送しない。
+- ffmpeg で `node scripts/promo.mjs edit 02-open /tmp/cut.mp4 /tmp/hook.mp4`。続いて `node scripts/promo.mjs edit 02-demo /tmp/review.mp4 /tmp/screen.mp4 /tmp/cut.mp4`。素材の先頭5秒を中央で切り抜き、短い場合は末尾を静止。元の字幕も隠れるので字幕と音声は最終編集で追加する。出力は無音。画面録画の個人情報・手の動き・文字の見切れを確認し、承認した完成版だけを別PRで差し替える。
