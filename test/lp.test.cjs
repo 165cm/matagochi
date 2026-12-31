@@ -157,3 +157,150 @@ test("LP order (2026-12-20): how to use → changes → taste → month → deta
   for (const id of ["cook-mode", "personalize", "features", "keep", "together", "quiz"]) assert.ok(at(`id="${id}"`) > at('id="more"') && at(`id="${id}"`) < at('id="pricing"'), `${id} lives inside the folded details`);
   for (const cls of [".moments", ".taste-demo", ".acc", ".week", ".steps-side"]) assert.ok(css.includes(cls), `styles.css should define ${cls}`);
 });
+
+test("LP hero includes 8s autoplay demo, responsive 45s PV modal, and verified local video/poster assets", () => {
+  assert.match(html, /class="hero-demo-video"[^>]*data-src="assets\/pv-demo\.mp4"/);
+  assert.match(html, /poster="assets\/pv-demo-poster\.webp"/);
+  assert.match(html, /data-pv-open/);
+  assert.match(html, /id="pv-modal"[^>]*hidden/);
+  assert.match(html, /href="\.\.\/\?start=quick&amp;lp=pv"[^>]*data-cta="pv"/);
+  assert.match(waitlistJs, /prefers-reduced-motion/);
+  assert.match(waitlistJs, /saveData/);
+  assert.match(waitlistJs, /ripigochi-lp-pv/);
+
+  for (const rel of [
+    "assets/pv-demo.mp4",
+    "assets/pv-demo-poster.webp",
+    "assets/pv-main-45s.mp4",
+    "assets/pv-main-45s-poster.webp",
+    "assets/pv-mobile-45s.mp4",
+    "assets/pv-mobile-45s-poster.webp",
+  ]) {
+    const full = path.resolve(lpDir, rel);
+    assert.ok(fs.existsSync(full), `missing LP PV asset: ${rel}`);
+    assert.ok(fs.statSync(full).size > 10_000, `LP PV asset too small: ${rel}`);
+  }
+  // 8秒自動再生デモはファーストビュー軽量化のため 1MB 未満に収める
+  assert.ok(fs.statSync(path.resolve(lpDir, "assets/pv-demo.mp4")).size < 1_000_000);
+});
+
+test("review fix (#306): demo play button remains clickable when autoplay is rejected without reduced-motion/saveData", async () => {
+  const vm = require("node:vm");
+  let playCalls = 0;
+  let clickHandler = null;
+  const attrs = {};
+  const demoVideo = {
+    dataset: { src: "assets/pv-demo.mp4" },
+    autoplay: false,
+    getAttribute: (k) => attrs[k] || null,
+    setAttribute: (k, v) => { attrs[k] = String(v); },
+    play: () => {
+      playCalls += 1;
+      if (playCalls === 1) return Promise.reject(new Error("NotAllowedError"));
+      return Promise.resolve();
+    },
+    pause: () => {},
+  };
+  const demoPlayBtn = {
+    hidden: true,
+    addEventListener: (ev, fn) => { if (ev === "click") clickHandler = fn; },
+  };
+  const ctx = vm.createContext({
+    console,
+    navigator: { connection: { saveData: false } },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    window: {
+      location: { hash: "" },
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {},
+      dispatchEvent: () => {},
+    },
+    document: {
+      body: { classList: { add: () => {}, remove: () => {} } },
+      querySelector: (sel) => (sel === ".hero-demo-video" ? demoVideo : sel === "[data-demo-play]" ? demoPlayBtn : null),
+      querySelectorAll: () => [],
+      getElementById: () => null,
+      addEventListener: () => {},
+    },
+  });
+  vm.runInContext(waitlistJs, ctx);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(playCalls, 1);
+  assert.equal(demoPlayBtn.hidden, false, "fallback play button appears after autoplay rejection");
+  assert.equal(typeof clickHandler, "function", "click listener must be registered even when autoplay was attempted");
+  clickHandler();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(playCalls, 2, "clicking fallback play button retries playback");
+  assert.equal(demoPlayBtn.hidden, true);
+});
+
+test("review fix (#306): 45s PV modal traps Tab/Shift+Tab focus inside modal and sets background inert", () => {
+  const vm = require("node:vm");
+  let keydownHandler = null;
+  let openClick = null;
+  let focused = null;
+  const makeFocusEl = (name) => ({ name, disabled: false, hidden: false, focus() { focused = this; }, addEventListener() {} });
+  const closeBtn = makeFocusEl("close");
+  const modalVideo = Object.assign(makeFocusEl("video"), {
+    dataset: { srcDesktop: "assets/pv-main-45s.mp4", posterDesktop: "assets/pv-main-45s-poster.webp", srcMobile: "assets/pv-mobile-45s.mp4", posterMobile: "assets/pv-mobile-45s-poster.webp" },
+    attrs: {},
+    getAttribute(k) { return this.attrs[k] || null; },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    load() {},
+    play: () => Promise.resolve(),
+    pause() {},
+  });
+  const ctaLink = makeFocusEl("cta");
+  const triggerBtn = { focus() { focused = this; }, addEventListener(ev, fn) { if (ev === "click") openClick = fn; } };
+  const bgMain = { tagName: "MAIN", inert: false };
+  const bgFooter = { tagName: "FOOTER", inert: false };
+  const modal = {
+    hidden: true,
+    classList: { toggle() {} },
+    querySelector: (sel) => (sel === ".pv-modal-close" ? closeBtn : null),
+    querySelectorAll: (sel) => (sel === "[data-pv-close]" ? [closeBtn] : [closeBtn, modalVideo, ctaLink]),
+    contains: (el) => [closeBtn, modalVideo, ctaLink].includes(el),
+  };
+  const doc = {
+    activeElement: triggerBtn,
+    body: { children: [bgMain, modal, bgFooter], classList: { add() {}, remove() {} } },
+    querySelector: () => null,
+    querySelectorAll: (sel) => (sel === "[data-pv-open]" ? [triggerBtn] : []),
+    getElementById: (id) => (id === "pv-modal" ? modal : id === "pv-modal-video" ? modalVideo : null),
+    addEventListener: (ev, fn) => { if (ev === "keydown") keydownHandler = fn; },
+  };
+  const ctx = vm.createContext({
+    console,
+    navigator: {},
+    localStorage: { getItem: () => null, setItem: () => {} },
+    window: { location: { hash: "" }, matchMedia: () => ({ matches: false }), addEventListener() {}, dispatchEvent() {} },
+    document: doc,
+  });
+  vm.runInContext(waitlistJs, ctx);
+  openClick();
+  assert.equal(modal.hidden, false);
+  assert.equal(focused, closeBtn);
+  assert.equal(bgMain.inert, true, "background main should be inert while modal is open");
+  assert.equal(bgFooter.inert, true, "background footer should be inert while modal is open");
+
+  // Shift+Tab from first focusable wraps to last (ctaLink)
+  doc.activeElement = closeBtn;
+  let prevented = false;
+  keydownHandler({ key: "Tab", shiftKey: true, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(focused, ctaLink, "Shift+Tab on first control should wrap to last");
+
+  // Tab from last focusable wraps to first (closeBtn)
+  doc.activeElement = ctaLink;
+  prevented = false;
+  keydownHandler({ key: "Tab", shiftKey: false, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(focused, closeBtn, "Tab on last control should wrap to first");
+
+  // Escape closes modal and restores inert & focus
+  keydownHandler({ key: "Escape", preventDefault() {} });
+  assert.equal(modal.hidden, true);
+  assert.equal(bgMain.inert, false);
+  assert.equal(bgFooter.inert, false);
+  assert.equal(focused, triggerBtn);
+});

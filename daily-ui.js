@@ -3306,8 +3306,12 @@ function handleDailyAction(action, data) {
     if (firstRun && rhythmOn() && !Object.values(state.mealSlots || {}).some((x) => x.date >= today() && ["confirmed", "cooked"].includes(x.status))) startRhythm(new Date(), { tonight: startTonight(profileDraft()) });
     const shared = !state.onboarded && state.recipes.find((r) => r.id === state.sharedStart);
     delete state.sharedStart;
+    const lpPv = !state.onboarded && typeof consumeLpPvEvents === "function" ? consumeLpPvEvents() : [];
     if (shared) trackDaily("shared_joined");
-    else if (!state.onboarded && state.lpStart) trackDaily(`lp_start_${state.lpStart}`);
+    else {
+      if (!state.onboarded && state.lpStart) trackDaily(`lp_start_${state.lpStart}`);
+      for (const ev of lpPv) trackDaily(ev);
+    }
     delete state.lpStart;
     const chosen = [...(shared ? [shared] : []), ...finishFunnelPicks(), ...(funnelDemo.result ? [funnelDemo.result] : [])];
     trackDaily("profile_completed");
