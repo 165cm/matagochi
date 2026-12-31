@@ -151,3 +151,116 @@ examples.forEach((choice) => {
     document.querySelector(".taste-demo [aria-live]").textContent = choice.dataset.example;
   });
 });
+
+// 8秒自動再生デモ（省データ・動きを減らす設定では静止画）と45秒PVモーダル＋端末内の再生進捗記録（APP_MAP §61）
+(function () {
+  const PV_KEY = "ripigochi-lp-pv";
+
+  function readPvState() {
+    try { return JSON.parse(localStorage.getItem(PV_KEY) || "{}") || {}; } catch { return {}; }
+  }
+  function markPv(milestone, ratio) {
+    const prev = readPvState();
+    if (prev[milestone]) return;
+    prev[milestone] = 1;
+    try { localStorage.setItem(PV_KEY, JSON.stringify(prev)); } catch { /* private mode */ }
+    try { window.dispatchEvent(new CustomEvent("ripigochi:lp-pv", { detail: { milestone, ratio } })); } catch {}
+  }
+
+  // 1) ファーストビュー8秒の自動再生デモ
+  const demoVideo = document.querySelector(".hero-demo-video");
+  const demoPlayBtn = document.querySelector("[data-demo-play]");
+  if (demoVideo) {
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const saveData = Boolean(navigator.connection?.saveData);
+    const startDemo = () => {
+      if (!demoVideo.getAttribute("src") && demoVideo.dataset.src) {
+        demoVideo.setAttribute("src", demoVideo.dataset.src);
+      }
+      demoVideo.autoplay = true;
+      const p = demoVideo.play?.();
+      if (p && typeof p.catch === "function") p.catch(() => { if (demoPlayBtn) demoPlayBtn.hidden = false; });
+      if (demoPlayBtn) demoPlayBtn.hidden = true;
+    };
+    if (reduceMotion || saveData) {
+      if (demoPlayBtn) {
+        demoPlayBtn.hidden = false;
+        demoPlayBtn.addEventListener("click", startDemo);
+      }
+    } else {
+      startDemo();
+      if ("IntersectionObserver" in window) {
+        new IntersectionObserver((entries) => {
+          if (entries[0]?.isIntersecting) demoVideo.play?.().catch(() => {});
+          else demoVideo.pause?.();
+        }, { threshold: 0.1 }).observe(demoVideo);
+      }
+    }
+  }
+
+  // 2) 45秒PVの拡大再生モーダル（スマホ縦は9:16、PC・横画面は16:9）
+  const modal = document.getElementById("pv-modal");
+  const modalVideo = document.getElementById("pv-modal-video");
+  if (!modal || !modalVideo) return;
+
+  let lastTrigger = null;
+  let currentRatio = "16:9";
+
+  function selectVariant() {
+    const portraitPhone = Boolean(window.matchMedia?.("(max-width: 720px) and (orientation: portrait)")?.matches);
+    const src = portraitPhone ? modalVideo.dataset.srcMobile : modalVideo.dataset.srcDesktop;
+    const poster = portraitPhone ? modalVideo.dataset.posterMobile : modalVideo.dataset.posterDesktop;
+    currentRatio = portraitPhone ? "9:16" : "16:9";
+    modal.classList.toggle("is-portrait", portraitPhone);
+    if (poster) modalVideo.setAttribute("poster", poster);
+    if (src && modalVideo.getAttribute("src") !== src) {
+      modalVideo.setAttribute("src", src);
+      modalVideo.load();
+    }
+  }
+
+  function openModal(trigger) {
+    lastTrigger = trigger || document.activeElement;
+    selectVariant();
+    modal.hidden = false;
+    document.body.classList.add("pv-modal-open");
+    demoVideo?.pause?.();
+    modal.querySelector(".pv-modal-close")?.focus?.();
+    modalVideo.play?.().catch(() => {});
+  }
+
+  function closeModal() {
+    if (modal.hidden) return;
+    modalVideo.pause?.();
+    modal.hidden = true;
+    document.body.classList.remove("pv-modal-open");
+    if (demoVideo?.getAttribute("src") && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      demoVideo.play?.().catch(() => {});
+    }
+    lastTrigger?.focus?.();
+  }
+
+  document.querySelectorAll("[data-pv-open]").forEach((btn) => {
+    btn.addEventListener("click", () => openModal(btn));
+  });
+  modal.querySelectorAll("[data-pv-close]").forEach((el) => {
+    el.addEventListener("click", closeModal);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !modal.hidden) closeModal();
+  });
+
+  // 再生開始・15秒・30秒・最後まで（43秒または終了）の到達を端末内にだけ記録（アプリ開始時に匿名で1回集計）
+  modalVideo.addEventListener("play", () => markPv("play", currentRatio));
+  modalVideo.addEventListener("timeupdate", () => {
+    const t = modalVideo.currentTime || 0;
+    if (t >= 15) markPv("s15", currentRatio);
+    if (t >= 30) markPv("s30", currentRatio);
+    if (t >= 43) markPv("s45", currentRatio);
+  });
+  modalVideo.addEventListener("ended", () => {
+    markPv("s15", currentRatio);
+    markPv("s30", currentRatio);
+    markPv("s45", currentRatio);
+  });
+})();

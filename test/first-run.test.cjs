@@ -446,4 +446,16 @@ test("紹介ページのボタンは、初回設定を終えた時に1回だけ�
   run('handleDailyAction("life-shared-start",{}); for (let i = 0; i < 9 && !state.onboarded; i++) handleDailyAction("life-quick-next",{}); if (!state.onboarded) handleDailyAction("life-finish",{})');
   assert.deepEqual(lpEvents(run), []);
   assert.equal(run("state.lpStart"), undefined);
+
+  // 45秒PVの視聴到達（localStorage ripigochi-lp-pv）も初回設定完了時に1回だけ数えて消す
+  run = app();
+  run('const _ls = new Map(); globalThis.localStorage = { getItem: (k) => (_ls.has(k) ? _ls.get(k) : null), setItem: (k, v) => _ls.set(k, String(v)), removeItem: (k) => _ls.delete(k) }');
+  note(run, "pv");
+  run('localStorage.setItem("ripigochi-lp-pv", JSON.stringify({ play: 1, s15: 1, s30: 1 }))');
+  run(finish);
+  const pvEvents = JSON.parse(run('JSON.stringify((state.experienceEvents||[]).map((e)=>e.name).filter((n)=>n.startsWith("lp_pv_")))'));
+  assert.deepEqual(pvEvents, ["lp_pv_play", "lp_pv_15", "lp_pv_30"]);
+  assert.equal(run("usageSummary().events.lp_start_pv"), 1);
+  assert.equal(run("usageSummary().events.lp_pv_30"), 1);
+  assert.equal(run('localStorage.getItem("ripigochi-lp-pv")'), null);
 });

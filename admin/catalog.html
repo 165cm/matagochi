@@ -966,10 +966,13 @@
       renderFirstWeek(firstWeek, from, to);
       if (share) byId("first-week").append(el("p", `📤 レシピを送った ${share.sent}回 → 届いたレシピから始めた ${share.joined}台（${from} 〜 ${to}）`));
       if (lp) {
-        const names = { header: "上の帯", review: "レビュー画像から来た人の帯", hero: "最初の画面", steps: "使い方の下", skill: "料理クイズ", type: "晩ごはんタイプ", final: "ページの最後", sticky: "画面の下に出るボタン", waitlist: "お知らせ登録の下", footer: "いちばん下のリンク" };
+        const names = { header: "上の帯", review: "レビュー画像から来た人の帯", hero: "最初の画面", pv: "45秒PVの再生画面", steps: "使い方の下", skill: "料理クイズ", type: "晩ごはんタイプ", final: "ページの最後", sticky: "画面の下に出るボタン", waitlist: "お知らせ登録の下", footer: "いちばん下のリンク" };
         const rows = Object.entries(lp.buttons).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
         byId("first-week").append(el("p", `🏠 紹介ページから始めた ${lp.started}台 ／ 新しく始めた ${lp.newDevices}台（${from} 〜 ${to}）`),
           el("p", rows.length ? "押したボタン：" + rows.map(([k, n]) => `${names[k] || k} ${n}台`).join("・") : "押したボタン：まだ記録がありません", "meta"));
+        if (lp.pv?.play) {
+          byId("first-week").append(el("p", `🎬 45秒PVを見て始めた ${lp.pv.play}台（15秒 ${lp.pv.s15}・30秒 ${lp.pv.s30}・最後まで ${lp.pv.s45}／当日献立決定 ${lp.pv.decided}台）`, "meta"));
+        }
       }
       const gateBox = byId("gates");
       gateBox.replaceChildren(el("p", from + " 〜 " + to + "・匿名端末単位", "meta"));

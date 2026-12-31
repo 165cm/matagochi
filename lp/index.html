@@ -23,8 +23,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Klee+One:wght@600&display=swap" />
-    <link rel="preload" as="image" href="assets/dinner-ginger-pork.webp" />
-    <link rel="stylesheet" href="styles.css?v=20261226-bright" />
+    <link rel="preload" as="image" href="assets/pv-demo-poster.webp" />
+    <link rel="stylesheet" href="styles.css?v=20261231-lp-pv" />
   </head>
   <body>
     <header class="site-header">
@@ -54,24 +54,39 @@
       <!-- ファーストビュー -->
       <section class="hero">
         <div class="container supper">
-          <div>
+          <div class="supper-head">
             <p class="hand">ひとりでも、家族でも。</p>
             <h1>今日、なに作ろう。<br />その悩み、<br /><em>まとめておまかせ。</em></h1>
             <p>次の買い物までの献立と、買うものをひとまとめ。<br />「また食べたい」を覚えて、わが家好みに。</p>
-            <a class="button button-primary button-large" href="../?start=quick&amp;lp=hero" data-cta="hero">無料で献立を作ってみる<span aria-hidden="true">›</span></a>
-            <small>登録不要・ブラウザですぐに使えます</small>
           </div>
-          <figure class="supper-plate">
-            <img src="assets/dinner-ginger-pork.webp" width="1080" height="810" alt="明るい木の食卓に並んだ豚こまと玉ねぎの生姜焼き、千切りキャベツとミニトマト、ごはん、豆腐とわかめの味噌汁、麦茶の晩ごはん" fetchpriority="high" />
-            <figcaption>
-              <strong>3日分の献立例</strong>
-              <ol>
-                <li><img src="assets/menu-ginger-pork.webp" alt="" />月<span>豚こまの生姜焼き</span></li>
-                <li><img src="assets/menu-salmon.webp" alt="" />火<span>鮭としめじの丼</span></li>
-                <li><img src="assets/menu-pasta.webp" alt="" />水<span>ツナトマトパスタ</span></li>
-              </ol>
+          <figure class="hero-demo">
+            <div class="hero-demo-stage">
+              <video
+                class="hero-demo-video"
+                data-src="assets/pv-demo.mp4"
+                poster="assets/pv-demo-poster.webp"
+                width="960"
+                height="720"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-label="リピごちの操作デモ：献立が決まる、好みに変えられる、買うものも決まる、また食べたいを覚える（8秒ループ）"
+              ></video>
+              <button type="button" class="hero-demo-play" data-demo-play hidden aria-label="8秒の操作デモを再生する">▶ デモを再生</button>
+            </div>
+            <figcaption class="hero-demo-caption">
+              <span>実際の操作画面（8秒ループ）</span>
+              <button type="button" class="hero-demo-pv-link" data-pv-open>▶ 音声つき45秒PVを見る</button>
             </figcaption>
           </figure>
+          <div class="supper-actions">
+            <a class="button button-primary button-large" href="../?start=quick&amp;lp=hero" data-cta="hero">無料で献立を作ってみる<span aria-hidden="true">›</span></a>
+            <small>登録不要・ブラウザですぐに使えます</small>
+            <button type="button" class="pv-trigger" data-pv-open>
+              <span class="pv-trigger-icon" aria-hidden="true">▶</span>45秒でわかるリピごち
+            </button>
+          </div>
         </div>
       </section>
 
@@ -660,6 +675,34 @@
       </section>
     </main>
 
+    <!-- 45秒PVモーダル（タップした時だけ読み込み。スマホ縦は9:16、PC・横画面は16:9） -->
+    <div class="pv-modal" id="pv-modal" role="dialog" aria-modal="true" aria-labelledby="pv-modal-title" hidden>
+      <div class="pv-modal-backdrop" data-pv-close></div>
+      <div class="pv-modal-panel">
+        <div class="pv-modal-head">
+          <strong id="pv-modal-title">45秒でわかるリピごち</strong>
+          <button type="button" class="pv-modal-close" data-pv-close aria-label="動画を閉じる">✕ 閉じる</button>
+        </div>
+        <div class="pv-modal-media">
+          <video
+            id="pv-modal-video"
+            class="pv-modal-video"
+            controls
+            playsinline
+            preload="none"
+            data-src-desktop="assets/pv-main-45s.mp4"
+            data-poster-desktop="assets/pv-main-45s-poster.webp"
+            data-src-mobile="assets/pv-mobile-45s.mp4"
+            data-poster-mobile="assets/pv-mobile-45s-poster.webp"
+          ></video>
+        </div>
+        <div class="pv-modal-cta">
+          <a class="button button-primary button-large" href="../?start=quick&amp;lp=pv" data-cta="pv">無料で献立を作ってみる<span aria-hidden="true">›</span></a>
+          <p class="small muted">登録不要・ダウンロード不要・ベータ版のあいだは全機能無料</p>
+        </div>
+      </div>
+    </div>
+
     <!-- スマホ下部の追従CTA（ファーストビューと最終CTAが見えない間だけ表示） -->
     <div class="sticky-cta" aria-hidden="true">
       <a class="button button-primary" href="../?start=quick&amp;lp=sticky" data-cta="sticky" tabindex="-1">無料ではじめる（登録不要）<span aria-hidden="true">›</span></a>
@@ -681,6 +724,6 @@
       </div>
     </footer>
 
-    <script src="waitlist.js?v=20261220-supper" defer></script>
+    <script src="waitlist.js?v=20261231-lp-pv" defer></script>
   </body>
 </html>

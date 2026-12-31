@@ -157,3 +157,29 @@ test("LP order (2026-12-20): how to use → changes → taste → month → deta
   for (const id of ["cook-mode", "personalize", "features", "keep", "together", "quiz"]) assert.ok(at(`id="${id}"`) > at('id="more"') && at(`id="${id}"`) < at('id="pricing"'), `${id} lives inside the folded details`);
   for (const cls of [".moments", ".taste-demo", ".acc", ".week", ".steps-side"]) assert.ok(css.includes(cls), `styles.css should define ${cls}`);
 });
+
+test("LP hero includes 8s autoplay demo, responsive 45s PV modal, and verified local video/poster assets", () => {
+  assert.match(html, /class="hero-demo-video"[^>]*data-src="assets\/pv-demo\.mp4"/);
+  assert.match(html, /poster="assets\/pv-demo-poster\.webp"/);
+  assert.match(html, /data-pv-open/);
+  assert.match(html, /id="pv-modal"[^>]*hidden/);
+  assert.match(html, /href="\.\.\/\?start=quick&amp;lp=pv"[^>]*data-cta="pv"/);
+  assert.match(waitlistJs, /prefers-reduced-motion/);
+  assert.match(waitlistJs, /saveData/);
+  assert.match(waitlistJs, /ripigochi-lp-pv/);
+
+  for (const rel of [
+    "assets/pv-demo.mp4",
+    "assets/pv-demo-poster.webp",
+    "assets/pv-main-45s.mp4",
+    "assets/pv-main-45s-poster.webp",
+    "assets/pv-mobile-45s.mp4",
+    "assets/pv-mobile-45s-poster.webp",
+  ]) {
+    const full = path.resolve(lpDir, rel);
+    assert.ok(fs.existsSync(full), `missing LP PV asset: ${rel}`);
+    assert.ok(fs.statSync(full).size > 10_000, `LP PV asset too small: ${rel}`);
+  }
+  // 8秒自動再生デモはファーストビュー軽量化のため 1MB 未満に収める
+  assert.ok(fs.statSync(path.resolve(lpDir, "assets/pv-demo.mp4")).size < 1_000_000);
+});
