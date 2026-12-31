@@ -182,11 +182,9 @@ examples.forEach((choice) => {
       if (p && typeof p.catch === "function") p.catch(() => { if (demoPlayBtn) demoPlayBtn.hidden = false; });
       if (demoPlayBtn) demoPlayBtn.hidden = true;
     };
+    demoPlayBtn?.addEventListener("click", startDemo);
     if (reduceMotion || saveData) {
-      if (demoPlayBtn) {
-        demoPlayBtn.hidden = false;
-        demoPlayBtn.addEventListener("click", startDemo);
-      }
+      if (demoPlayBtn) demoPlayBtn.hidden = false;
     } else {
       startDemo();
       if ("IntersectionObserver" in window) {

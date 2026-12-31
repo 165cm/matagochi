@@ -183,3 +183,53 @@ test("LP hero includes 8s autoplay demo, responsive 45s PV modal, and verified l
   // 8秒自動再生デモはファーストビュー軽量化のため 1MB 未満に収める
   assert.ok(fs.statSync(path.resolve(lpDir, "assets/pv-demo.mp4")).size < 1_000_000);
 });
+
+test("review fix (#306): demo play button remains clickable when autoplay is rejected without reduced-motion/saveData", async () => {
+  const vm = require("node:vm");
+  let playCalls = 0;
+  let clickHandler = null;
+  const attrs = {};
+  const demoVideo = {
+    dataset: { src: "assets/pv-demo.mp4" },
+    autoplay: false,
+    getAttribute: (k) => attrs[k] || null,
+    setAttribute: (k, v) => { attrs[k] = String(v); },
+    play: () => {
+      playCalls += 1;
+      if (playCalls === 1) return Promise.reject(new Error("NotAllowedError"));
+      return Promise.resolve();
+    },
+    pause: () => {},
+  };
+  const demoPlayBtn = {
+    hidden: true,
+    addEventListener: (ev, fn) => { if (ev === "click") clickHandler = fn; },
+  };
+  const ctx = vm.createContext({
+    console,
+    navigator: { connection: { saveData: false } },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    window: {
+      location: { hash: "" },
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {},
+      dispatchEvent: () => {},
+    },
+    document: {
+      body: { classList: { add: () => {}, remove: () => {} } },
+      querySelector: (sel) => (sel === ".hero-demo-video" ? demoVideo : sel === "[data-demo-play]" ? demoPlayBtn : null),
+      querySelectorAll: () => [],
+      getElementById: () => null,
+      addEventListener: () => {},
+    },
+  });
+  vm.runInContext(waitlistJs, ctx);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(playCalls, 1);
+  assert.equal(demoPlayBtn.hidden, false, "fallback play button appears after autoplay rejection");
+  assert.equal(typeof clickHandler, "function", "click listener must be registered even when autoplay was attempted");
+  clickHandler();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(playCalls, 2, "clicking fallback play button retries playback");
+  assert.equal(demoPlayBtn.hidden, true);
+});
