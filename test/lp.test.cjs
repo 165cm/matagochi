@@ -233,3 +233,74 @@ test("review fix (#306): demo play button remains clickable when autoplay is rej
   assert.equal(playCalls, 2, "clicking fallback play button retries playback");
   assert.equal(demoPlayBtn.hidden, true);
 });
+
+test("review fix (#306): 45s PV modal traps Tab/Shift+Tab focus inside modal and sets background inert", () => {
+  const vm = require("node:vm");
+  let keydownHandler = null;
+  let openClick = null;
+  let focused = null;
+  const makeFocusEl = (name) => ({ name, disabled: false, hidden: false, focus() { focused = this; }, addEventListener() {} });
+  const closeBtn = makeFocusEl("close");
+  const modalVideo = Object.assign(makeFocusEl("video"), {
+    dataset: { srcDesktop: "assets/pv-main-45s.mp4", posterDesktop: "assets/pv-main-45s-poster.webp", srcMobile: "assets/pv-mobile-45s.mp4", posterMobile: "assets/pv-mobile-45s-poster.webp" },
+    attrs: {},
+    getAttribute(k) { return this.attrs[k] || null; },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    load() {},
+    play: () => Promise.resolve(),
+    pause() {},
+  });
+  const ctaLink = makeFocusEl("cta");
+  const triggerBtn = { focus() { focused = this; }, addEventListener(ev, fn) { if (ev === "click") openClick = fn; } };
+  const bgMain = { tagName: "MAIN", inert: false };
+  const bgFooter = { tagName: "FOOTER", inert: false };
+  const modal = {
+    hidden: true,
+    classList: { toggle() {} },
+    querySelector: (sel) => (sel === ".pv-modal-close" ? closeBtn : null),
+    querySelectorAll: (sel) => (sel === "[data-pv-close]" ? [closeBtn] : [closeBtn, modalVideo, ctaLink]),
+    contains: (el) => [closeBtn, modalVideo, ctaLink].includes(el),
+  };
+  const doc = {
+    activeElement: triggerBtn,
+    body: { children: [bgMain, modal, bgFooter], classList: { add() {}, remove() {} } },
+    querySelector: () => null,
+    querySelectorAll: (sel) => (sel === "[data-pv-open]" ? [triggerBtn] : []),
+    getElementById: (id) => (id === "pv-modal" ? modal : id === "pv-modal-video" ? modalVideo : null),
+    addEventListener: (ev, fn) => { if (ev === "keydown") keydownHandler = fn; },
+  };
+  const ctx = vm.createContext({
+    console,
+    navigator: {},
+    localStorage: { getItem: () => null, setItem: () => {} },
+    window: { location: { hash: "" }, matchMedia: () => ({ matches: false }), addEventListener() {}, dispatchEvent() {} },
+    document: doc,
+  });
+  vm.runInContext(waitlistJs, ctx);
+  openClick();
+  assert.equal(modal.hidden, false);
+  assert.equal(focused, closeBtn);
+  assert.equal(bgMain.inert, true, "background main should be inert while modal is open");
+  assert.equal(bgFooter.inert, true, "background footer should be inert while modal is open");
+
+  // Shift+Tab from first focusable wraps to last (ctaLink)
+  doc.activeElement = closeBtn;
+  let prevented = false;
+  keydownHandler({ key: "Tab", shiftKey: true, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(focused, ctaLink, "Shift+Tab on first control should wrap to last");
+
+  // Tab from last focusable wraps to first (closeBtn)
+  doc.activeElement = ctaLink;
+  prevented = false;
+  keydownHandler({ key: "Tab", shiftKey: false, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(focused, closeBtn, "Tab on last control should wrap to first");
+
+  // Escape closes modal and restores inert & focus
+  keydownHandler({ key: "Escape", preventDefault() {} });
+  assert.equal(modal.hidden, true);
+  assert.equal(bgMain.inert, false);
+  assert.equal(bgFooter.inert, false);
+  assert.equal(focused, triggerBtn);
+});

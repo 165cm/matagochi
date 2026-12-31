@@ -203,6 +203,24 @@ examples.forEach((choice) => {
 
   let lastTrigger = null;
   let currentRatio = "16:9";
+  let inertSiblings = [];
+  const FOCUSABLE = 'button:not([disabled]), a[href], video[controls], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function modalFocusables() {
+    return Array.from(modal.querySelectorAll(FOCUSABLE)).filter((el) => !el.hidden && !el.disabled);
+  }
+
+  function setBackgroundInert(active) {
+    if (active) {
+      inertSiblings = Array.from(document.body?.children || [])
+        .filter((el) => el !== modal && el.tagName !== "SCRIPT")
+        .map((el) => ({ el, prev: Boolean(el.inert) }));
+      for (const item of inertSiblings) item.el.inert = true;
+    } else {
+      for (const item of inertSiblings) item.el.inert = item.prev;
+      inertSiblings = [];
+    }
+  }
 
   function selectVariant() {
     const portraitPhone = Boolean(window.matchMedia?.("(max-width: 720px) and (orientation: portrait)")?.matches);
@@ -222,6 +240,7 @@ examples.forEach((choice) => {
     selectVariant();
     modal.hidden = false;
     document.body.classList.add("pv-modal-open");
+    setBackgroundInert(true);
     demoVideo?.pause?.();
     modal.querySelector(".pv-modal-close")?.focus?.();
     modalVideo.play?.().catch(() => {});
@@ -232,6 +251,7 @@ examples.forEach((choice) => {
     modalVideo.pause?.();
     modal.hidden = true;
     document.body.classList.remove("pv-modal-open");
+    setBackgroundInert(false);
     if (demoVideo?.getAttribute("src") && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
       demoVideo.play?.().catch(() => {});
     }
@@ -245,7 +265,27 @@ examples.forEach((choice) => {
     el.addEventListener("click", closeModal);
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !modal.hidden) closeModal();
+    if (modal.hidden) return;
+    if (event.key === "Escape") {
+      closeModal();
+      return;
+    }
+    if (event.key === "Tab") {
+      const items = modalFocusables();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || !modal.contains?.(active)) {
+          event.preventDefault();
+          last.focus?.();
+        }
+      } else if (active === last || !modal.contains?.(active)) {
+        event.preventDefault();
+        first.focus?.();
+      }
+    }
   });
 
   // 再生開始・15秒・30秒・最後まで（43秒または終了）の到達を端末内にだけ記録（アプリ開始時に匿名で1回集計）
