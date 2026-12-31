@@ -361,7 +361,7 @@
   <div id="panel-films" role="tabpanel" aria-labelledby="tab-films" hidden>
     <section>
       <h2>動画ダッシュボード</h2>
-      <p class="meta">確認用・字幕のみ。動画のURLを知っている人は閲覧できます。SNSへの投稿は行いません。</p>
+      <p class="meta">LP掲載中および広告用の完成PV（4本）を順に確認・保存できます。公開URLを知っている人は閲覧できます。</p>
       <div class="film-grid">
         <div>
           <video id="film-player" controls playsinline preload="metadata" aria-label="動画プレビュー"></video>
@@ -1649,31 +1649,34 @@
   document.getElementById("obj-reload").addEventListener("click", () => loadObjections().catch((error) => { status.textContent = error.message; }));
   // ── タブ ──
   const films = [
-    ["01", "今夜から、リピごち", "LP解説 · 横 · 45秒"],
-    ["02", "手が汚れていても", "ショート · 縦 · 15秒"],
-    ["03", "保存した料理動画、何品作った？", "ショート · 縦 · 15秒"],
-    ["04", "「なんでもいいよ」の夜", "ショート · 縦 · 15秒"]
+    { id: "01", title: "メインPV（PC版LP・YouTube）", format: "横 16:9 · 45秒 · 音声＆字幕 · LP掲載中", src: "../lp/assets/pv-main-45s.mp4", poster: "../lp/assets/pv-main-45s-poster.webp", file: "ripigochi-pv-main-45s.mp4" },
+    { id: "02", title: "スマホPV（スマホ版LP・ショート）", format: "縦 9:16 · 45秒 · 音声＆字幕 · LP掲載中", src: "../lp/assets/pv-mobile-45s.mp4", poster: "../lp/assets/pv-mobile-45s-poster.webp", file: "ripigochi-pv-mobile-45s.mp4" },
+    { id: "03", title: "自動再生デモ（LPファーストビュー）", format: "4:3 · 8秒 · 無音ループ · LP掲載中", src: "../lp/assets/pv-demo.mp4", poster: "../lp/assets/pv-demo-poster.webp", file: "ripigochi-lp-demo-8s.mp4" },
+    { id: "04", title: "短縮版PV（SNS広告・再訪問促進）", format: "縦 9:16 · 20秒 · 音声＆字幕 · 広告用", src: "videos/pv-short-20s.mp4", poster: "videos/pv-short-20s-poster.webp", file: "ripigochi-pv-short-20s.mp4" }
   ];
   const filmPlayer = byId("film-player");
   const filmList = byId("film-list");
   let currentFilm = -1;
   function chooseFilm(index, play) {
     currentFilm = index;
-    const [id, title] = films[index];
+    const item = films[index];
     for (const button of filmList.children) button.removeAttribute("aria-current");
     filmList.children[index].setAttribute("aria-current", "true");
-    filmPlayer.src = "videos/" + id + ".mp4";
-    filmPlayer.setAttribute("aria-label", title);
-    byId("film-download").href = filmPlayer.src;
-    byId("film-note").textContent = (index + 1) + " / " + films.length + "　" + title;
+    filmPlayer.poster = item.poster || "";
+    filmPlayer.src = item.src;
+    filmPlayer.setAttribute("aria-label", item.title);
+    const dl = byId("film-download");
+    dl.href = item.src;
+    dl.download = item.file || (item.id + ".mp4");
+    byId("film-note").textContent = (index + 1) + " / " + films.length + "　" + item.title + "（" + item.format + "）";
     if (play) filmPlayer.play().catch(() => {
       if (currentFilm === index && !filmPlayer.error) byId("film-note").textContent = "再生ボタンを押してください。";
     });
   }
-  films.forEach(([id, title, format], i) => {
-    const button = el("button", id + "　" + title);
+  films.forEach((item, i) => {
+    const button = el("button", item.id + "　" + item.title);
     button.type = "button";
-    button.append(el("small", format));
+    button.append(el("small", item.format));
     button.onclick = () => chooseFilm(i, true);
     filmList.append(button);
   });

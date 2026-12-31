@@ -111,3 +111,20 @@ test("admin search is session-only and the saved query is removed at logout", ()
   assert.match(html, /sessionStorage.removeItem\("ripigochi-recipe-view"\)/);
   assert.doesNotMatch(html, /localStorage.setItem\("ripigochi-recipe-view"/);
 });
+
+test("video dashboard lists the 4 production PV videos and every referenced MP4 and poster exists", () => {
+  const m = html.match(/const films = (\[[\s\S]*?\n  \]);/);
+  assert.ok(m, "films array should exist in admin/catalog.html");
+  const films = new Function(`return ${m[1]};`)();
+  assert.equal(films.length, 4);
+  const adminDir = path.join(__dirname, "..", "admin");
+  for (const item of films) {
+    assert.ok(item.id && item.title && item.format && item.src && item.poster && item.file, `film fields complete: ${item.id}`);
+    for (const rel of [item.src, item.poster]) {
+      const full = path.resolve(adminDir, rel);
+      assert.ok(fs.existsSync(full), `missing admin video board asset: ${rel}`);
+      assert.ok(fs.statSync(full).size > 10_000, `admin video board asset too small: ${rel}`);
+    }
+  }
+  assert.deepEqual(films.map((x) => path.basename(x.src)), ["pv-main-45s.mp4", "pv-mobile-45s.mp4", "pv-demo.mp4", "pv-short-20s.mp4"]);
+});
