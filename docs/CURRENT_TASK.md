@@ -32,6 +32,8 @@
 次の大きな山は **深いパーソナライズ → YouTube の取り込みと基本カタログ → 3日／3日＋3日／5日の献立 → 記録と好みの変化**（`docs/PERSONALIZE_PLAN.md`。PR 1〜7 で段階的に）。TikTok・Instagram の新規の自動解析は対象外になった。
 
 ## 作業中（担当を1行ずつ。同じファイルを触らない）
+Codex：codex/voice-room-links（lp/index.html・版・docs/CURRENT_TASK.md）。45秒PVのナレーション紹介から声の試聴室へ案内。レビュー待ち。
+
 Codex：codex/yohaku-concepts（docs/yohaku/・docs/CURRENT_TASK.md・docs/APP_MAP.md・docs/UI_RULES.md・daily-ui.js・plan-moves.js・styles.css・assets/yohaku/・版・test/lifestyle.test.cjs）。STEP 7確認済み、PR作成前。
 
 Codex：codex/easier-dinner の統合・検証済み、レビュー待ち。Claude（人数換算）、Gemini（匿名集計）の分担作業は完了。
