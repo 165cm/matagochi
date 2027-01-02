@@ -24,7 +24,16 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Klee+One:wght@600&display=swap" />
     <link rel="preload" as="image" href="assets/pv-demo-poster.webp" />
-    <link rel="stylesheet" href="styles.css?v=20270101-voice-room" />
+    <link rel="stylesheet" href="styles.css?v=20270102-ga4" />
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LCY9GWMRV3"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag('js', new Date());
+      gtag('config', 'G-LCY9GWMRV3', {
+        linker: { domains: ['165cm.github.io', 'kondate-danshi.shidore.chatgpt.site', 'koe-sample-jp.shidore.chatgpt.site'] }
+      });
+    </script>
   </head>
   <body>
     <header class="site-header">
@@ -725,6 +734,17 @@
       </div>
     </footer>
 
-    <script src="waitlist.js?v=20270101-voice-room" defer></script>
+    <script src="waitlist.js?v=20270102-ga4" defer></script>
+    <script>
+      document.addEventListener('click', (e) => {
+        try {
+          if (typeof gtag !== 'function') return;
+          const cta = e.target.closest('[data-cta]');
+          if (cta) gtag('event', 'lp_cta_click', { location: cta.dataset.cta });
+          if (e.target.closest('[data-pv-open]')) gtag('event', 'lp_pv_open');
+          if (e.target.closest('.voice-link')) gtag('event', 'voice_room_click', { from: 'lp_footer' });
+        } catch {}
+      });
+    </script>
   </body>
 </html>
